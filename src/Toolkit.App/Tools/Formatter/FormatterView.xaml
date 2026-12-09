@@ -1,0 +1,29 @@
+<UserControl x:Class="Toolkit.App.Tools.Formatter.FormatterView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:avalon="http://icsharpcode.net/sharpdevelop/avalonedit">
+  <DockPanel Margin="12">
+    <TextBlock DockPanel.Dock="Bottom" Margin="0,8,0,0" Text="{Binding Status}" />
+    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+      <TextBlock Text="Source" VerticalAlignment="Center" />
+      <ComboBox Width="90" Margin="8,0,12,0" ItemsSource="{Binding Formats}" SelectedItem="{Binding SourceFormat}" SelectionChanged="Format_Changed" />
+      <TextBlock Text="Target" VerticalAlignment="Center" />
+      <ComboBox Width="90" Margin="8,0,12,0" ItemsSource="{Binding Formats}" SelectedItem="{Binding TargetFormat}" />
+      <TextBlock Text="Indent" VerticalAlignment="Center" />
+      <ComboBox Width="50" Margin="8,0,12,0" ItemsSource="{Binding IndentChoices}" SelectedItem="{Binding IndentSize}" />
+      <Button Content="Format" Command="{Binding FormatCommand}" Click="Action_Click" Margin="0,0,8,0" />
+      <Button Content="Minify" Command="{Binding MinifyCommand}" Click="Action_Click" Margin="0,0,8,0" />
+      <Button Content="Validate" Command="{Binding ValidateCommand}" Click="Action_Click" Margin="0,0,8,0" />
+      <Button Content="Convert" Command="{Binding ConvertCommand}" Click="Action_Click" />
+    </StackPanel>
+    <Grid>
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="12" />
+        <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
+      <avalon:TextEditor x:Name="SourceEditor" ShowLineNumbers="True" FontFamily="Consolas" FontSize="14" />
+      <avalon:TextEditor x:Name="ResultEditor" Grid.Column="2" ShowLineNumbers="True" FontFamily="Consolas" FontSize="14" IsReadOnly="True" />
+    </Grid>
+  </DockPanel>
+</UserControl>

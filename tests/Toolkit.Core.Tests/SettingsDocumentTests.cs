@@ -1,0 +1,105 @@
+using Toolkit.Core;
+
+namespace Toolkit.Core.Tests;
+
+public class SettingsDocumentTests
+{
+    [Fact]
+    public void Round_trip_keeps_tool_indent_cidr_and_history()
+    {
+        var document = new SettingsDocument
+        {
+            LastToolId = "subnet",
+            IndentSize = 4,
+            LastCidr = "192.168.1.10/24"
+        };
+        document.AddTextHistory("hash-text", "abc", new Dictionary<string, string>
+        {
+            ["SHA-256"] = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        });
+
+        var loaded = SettingsDocument.FromJson(document.ToJson());
+
+        Assert.True(loaded.Ok);
+        Assert.Equal("subnet", loaded.Value!.LastToolId);
+        Assert.Equal(4, loaded.Value.IndentSize);
+        Assert.Equal("192.168.1.10/24", loaded.Value.LastCidr);
+        Assert.Equal("hash-text", loaded.Value.History[0].Operation);
+        Assert.Equal("abc", loaded.Value.History[0].InputPreview);
+        Assert.Equal(
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+            loaded.Value.History[0].Outputs["SHA-256"]);
+        Assert.Equal(DateTimeOffset.UtcNow.Date, loaded.Value.History[0].At.UtcDateTime.Date);
+    }
+
+    [Fact]
+    public void Broken_json_fails()
+    {
+        var loaded = SettingsDocument.FromJson("{");
+
+        Assert.False(loaded.Ok);
+    }
+
+    [Fact]
+    public void Indent_other_than_2_or_4_loads_as_2()
+    {
+        var loaded = SettingsDocument.FromJson("""{"indentSize":3}""");
+
+        Assert.True(loaded.Ok);
+        Assert.Equal(2, loaded.Value!.IndentSize);
+        Assert.Equal("hash-encoding", loaded.Value.LastToolId);
+        Assert.Equal("", loaded.Value.LastCidr);
+        Assert.Empty(loaded.Value.History);
+    }
+
+    [Fact]
+    public void Text_history_truncates_preview_and_outputs_and_caps_at_20()
+    {
+        var document = new SettingsDocument();
+        var longText = new string('a', 90);
+        var longOutput = new string('b', 2005);
+
+        for (var i = 0; i < 21; i++)
+        {
+            document.AddTextHistory("base64-encode", longText, new Dictionary<string, string>
+            {
+                ["result"] = longOutput
+            });
+        }
+
+        Assert.Equal(20, document.History.Count);
+        Assert.Equal(80, document.History[0].InputPreview.Length);
+        Assert.True(document.History[0].InputTruncated);
+        Assert.Equal(2000, document.History[0].Outputs["result"].Length);
+        Assert.True(document.History[0].OutputTruncated);
+        Assert.Equal("base64-encode", document.History[0].Operation);
+        Assert.Equal("base64-encode", document.History[19].Operation);
+    }
+
+    [Fact]
+    public void File_history_stores_the_path_and_no_extra_text()
+    {
+        var document = new SettingsDocument();
+        var path = "C:\\temp\\" + new string('p', 1100) + ".bin";
+
+        document.AddFileHistory("hash-file", path, new Dictionary<string, string>
+        {
+            ["MD5"] = "abc"
+        });
+
+        Assert.Equal(1024, document.History[0].InputPreview.Length);
+        Assert.True(document.History[0].InputTruncated);
+        Assert.Equal("hash-file", document.History[0].Operation);
+        Assert.Equal("abc", document.History[0].Outputs["MD5"]);
+    }
+
+    [Fact]
+    public void Null_history_entries_are_dropped()
+    {
+        var loaded = SettingsDocument.FromJson("""{"history":[null,{"operation":"hash-text","inputPreview":"abc","outputs":{"SHA-256":"ba78"}}]}""");
+
+        Assert.True(loaded.Ok);
+        Assert.Single(loaded.Value!.History);
+        Assert.Equal("hash-text", loaded.Value.History[0].Operation);
+    }
+}

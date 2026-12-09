@@ -1,0 +1,98 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace Toolkit.Core;
+
+public sealed class HistoryEntry
+{
+    public DateTimeOffset At { get; set; }
+    public string Operation { get; set; } = "";
+    public string InputPreview { get; set; } = "";
+    public bool InputTruncated { get; set; }
+    public Dictionary<string, string> Outputs { get; set; } = new();
+    public bool OutputTruncated { get; set; }
+}
+
+public sealed class SettingsDocument
+{
+    private static readonly JsonSerializerOptions Options = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        PropertyNameCaseInsensitive = true,
+        WriteIndented = true,
+        DefaultIgnoreCondition = JsonIgnoreCondition.Never
+    };
+
+    public string LastToolId { get; set; } = "hash-encoding";
+    public int IndentSize { get; set; } = 2;
+    public string LastCidr { get; set; } = "";
+    public List<HistoryEntry> History { get; set; } = new();
+
+    public string ToJson() => JsonSerializer.Serialize(this, Options);
+
+    public static CoreResult<SettingsDocument> FromJson(string json)
+    {
+        try
+        {
+            var document = JsonSerializer.Deserialize<SettingsDocument>(json, Options);
+            if (document is null)
+                return CoreResult<SettingsDocument>.Fail("Settings JSON was empty.");
+
+            if (string.IsNullOrWhiteSpace(document.LastToolId))
+                document.LastToolId = "hash-encoding";
+            document.IndentSize = document.IndentSize is 2 or 4 ? document.IndentSize : 2;
+            document.LastCidr ??= "";
+            document.History ??= new List<HistoryEntry>();
+            document.History.RemoveAll(entry => entry is null);
+            foreach (var entry in document.History)
+                entry.Outputs ??= new Dictionary<string, string>();
+            return CoreResult<SettingsDocument>.Success(document);
+        }
+        catch (JsonException)
+        {
+            return CoreResult<SettingsDocument>.Fail("Settings JSON could not be read.");
+        }
+    }
+
+    public void AddTextHistory(string operation, string text, IReadOnlyDictionary<string, string> outputs)
+    {
+        var preview = text.Length <= 80 ? text : text[..80];
+        Add(operation, preview, text.Length > 80, outputs);
+    }
+
+    public void AddFileHistory(string operation, string path, IReadOnlyDictionary<string, string> outputs)
+    {
+        var preview = path.Length <= 1024 ? path : path[..1024];
+        Add(operation, preview, path.Length > 1024, outputs);
+    }
+
+    private void Add(string operation, string preview, bool inputTruncated, IReadOnlyDictionary<string, string> outputs)
+    {
+        var stored = new Dictionary<string, string>();
+        var outputTruncated = false;
+        foreach (var pair in outputs)
+        {
+            if (pair.Value.Length <= 2000)
+            {
+                stored[pair.Key] = pair.Value;
+            }
+            else
+            {
+                stored[pair.Key] = pair.Value[..2000];
+                outputTruncated = true;
+            }
+        }
+
+        History.Insert(0, new HistoryEntry
+        {
+            At = DateTimeOffset.UtcNow,
+            Operation = operation,
+            InputPreview = preview,
+            InputTruncated = inputTruncated,
+            Outputs = stored,
+            OutputTruncated = outputTruncated
+        });
+        while (History.Count > 20)
+            History.RemoveAt(History.Count - 1);
+    }
+}
