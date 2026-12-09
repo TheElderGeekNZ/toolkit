@@ -35,9 +35,10 @@ public partial class MainWindow : Window
         if (_loading || ToolList.SelectedItem is not IToolModule module)
             return;
         _store.Current.LastToolId = module.Id;
-        if (!_store.Save() && ToolContent.Content is FrameworkElement { DataContext: ViewModelBase model })
-            model.Status = "Settings could not be saved.";
+        var saved = _store.Save();
         ShowModule(module);
+        if (!saved && ToolContent.Content is FrameworkElement { DataContext: ViewModelBase model })
+            model.Status = "Settings could not be saved.";
     }
 
     private void ShowModule(IToolModule module)

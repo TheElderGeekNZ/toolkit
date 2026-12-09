@@ -60,4 +60,48 @@ public class YamlFormatterTests
         Assert.True(result.Ok);
         Assert.DoesNotContain("\n", result.Value);
     }
+
+    [Fact]
+    public void Yaml_integer_scalar_becomes_a_json_integer()
+    {
+        var json = ConvertScalar("1000");
+
+        Assert.Equal(1000L, JsonNode.Parse(json)!.GetValue<long>());
+    }
+
+    [Fact]
+    public void Yaml_negative_integer_scalar_becomes_a_json_integer()
+    {
+        var json = ConvertScalar("-42");
+
+        Assert.Equal(-42L, JsonNode.Parse(json)!.GetValue<long>());
+    }
+
+    [Fact]
+    public void Yaml_comma_grouped_scalar_stays_text()
+    {
+        var json = ConvertScalar("1,000");
+
+        Assert.Equal("1,000", JsonNode.Parse(json)!.GetValue<string>());
+    }
+
+    [Fact]
+    public void Yaml_dot_grouped_scalar_does_not_become_one_thousand()
+    {
+        var json = ConvertScalar("1.000");
+        var node = JsonNode.Parse(json);
+
+        var isOneThousand = node is JsonValue value
+            && value.TryGetValue<long>(out var integer)
+            && integer == 1000;
+        Assert.False(isOneThousand);
+    }
+
+    private static string ConvertScalar(string scalar)
+    {
+        var json = FormatterService.Convert(scalar + "\n", DocumentFormat.Yaml, DocumentFormat.Json, 2);
+
+        Assert.True(json.Ok);
+        return json.Value!;
+    }
 }

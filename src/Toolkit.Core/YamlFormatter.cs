@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 using YamlDotNet.Core;
 using YamlDotNet.Core.Events;
@@ -120,7 +121,8 @@ internal static class YamlFormatter
         if (text == "true") return JsonValue.Create(true);
         if (text == "false") return JsonValue.Create(false);
         if (text == "null" || text == "~" || text == "") return null;
-        if (long.TryParse(text, out var integer)) return JsonValue.Create(integer);
+        if (long.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var integer) && text.All(ch => ch == '-' || char.IsDigit(ch)))
+            return JsonValue.Create(integer);
         if (double.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var number))
             return JsonValue.Create(number);
         return JsonValue.Create(text);

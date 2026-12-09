@@ -92,4 +92,14 @@ public class SettingsDocumentTests
         Assert.Equal("hash-file", document.History[0].Operation);
         Assert.Equal("abc", document.History[0].Outputs["MD5"]);
     }
+
+    [Fact]
+    public void Null_history_entries_are_dropped()
+    {
+        var loaded = SettingsDocument.FromJson("""{"history":[null,{"operation":"hash-text","inputPreview":"abc","outputs":{"SHA-256":"ba78"}}]}""");
+
+        Assert.True(loaded.Ok);
+        Assert.Single(loaded.Value!.History);
+        Assert.Equal("hash-text", loaded.Value.History[0].Operation);
+    }
 }

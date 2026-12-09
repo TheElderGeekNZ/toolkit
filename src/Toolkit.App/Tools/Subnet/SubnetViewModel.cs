@@ -65,6 +65,7 @@ public sealed class SubnetViewModel : ViewModelBase
             return;
         }
 
+        Splits.Clear();
         Show(result.Value!);
         var saved = result.Value!.Address + "/" + result.Value.PrefixLength;
         Cidr = saved;

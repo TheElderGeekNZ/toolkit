@@ -23,10 +23,16 @@ public sealed class SettingsStore : ISettingsStore
         if (!File.Exists(path))
             return new SettingsStore(path, new SettingsDocument(), null);
 
-        var json = File.ReadAllText(path);
-        var loaded = SettingsDocument.FromJson(json);
-        if (loaded.Ok)
-            return new SettingsStore(path, loaded.Value!, null);
+        try
+        {
+            var json = File.ReadAllText(path);
+            var loaded = SettingsDocument.FromJson(json);
+            if (loaded.Ok)
+                return new SettingsStore(path, loaded.Value!, null);
+        }
+        catch (Exception)
+        {
+        }
 
         try
         {

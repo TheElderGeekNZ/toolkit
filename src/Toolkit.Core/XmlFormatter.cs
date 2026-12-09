@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using System.Text.Json.Nodes;
 using System.Xml;
 using System.Xml.Linq;
@@ -75,10 +76,15 @@ internal static class XmlFormatter
             NewLineChars = "\n",
             NewLineHandling = NewLineHandling.Replace
         };
-        using var writer = new StringWriter();
+        using var writer = new Utf8StringWriter();
         using (var xml = XmlWriter.Create(writer, settings))
             document.Save(xml);
         return writer.ToString();
+    }
+
+    private sealed class Utf8StringWriter : StringWriter
+    {
+        public override Encoding Encoding => new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
     }
 
     private static void Fill(XElement element, JsonNode? node)

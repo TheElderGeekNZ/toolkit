@@ -43,8 +43,12 @@ public class XmlFormatterTests
         var minified = FormatterService.Minify(formatted.Value!, DocumentFormat.Xml);
 
         Assert.StartsWith("<?xml", formatted.Value);
+        Assert.Contains("encoding=\"utf-8\"", formatted.Value);
+        Assert.DoesNotContain("utf-16", formatted.Value);
         Assert.Contains("\n", formatted.Value);
         Assert.StartsWith("<?xml", minified.Value);
+        Assert.Contains("encoding=\"utf-8\"", minified.Value);
+        Assert.DoesNotContain("utf-16", minified.Value);
         Assert.DoesNotContain("\n  ", minified.Value);
     }
 }

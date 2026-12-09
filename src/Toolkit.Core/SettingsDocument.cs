@@ -43,6 +43,7 @@ public sealed class SettingsDocument
             document.IndentSize = document.IndentSize is 2 or 4 ? document.IndentSize : 2;
             document.LastCidr ??= "";
             document.History ??= new List<HistoryEntry>();
+            document.History.RemoveAll(entry => entry is null);
             foreach (var entry in document.History)
                 entry.Outputs ??= new Dictionary<string, string>();
             return CoreResult<SettingsDocument>.Success(document);
