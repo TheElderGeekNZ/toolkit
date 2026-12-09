@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using Toolkit.App.Shell;
 using Toolkit.App.Tools.Formatter;
 using Toolkit.App.Tools.Hash;
+using Toolkit.App.Tools.Subnet;
 
 namespace Toolkit.App;
 
@@ -18,7 +19,8 @@ public partial class MainWindow : Window
         _modules =
         [
             new HashToolModule(),
-            new FormatterToolModule()
+            new FormatterToolModule(),
+            new SubnetToolModule()
         ];
         InitializeComponent();
         ToolList.ItemsSource = _modules;
