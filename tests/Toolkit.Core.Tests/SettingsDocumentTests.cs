@@ -102,4 +102,18 @@ public class SettingsDocumentTests
         Assert.Single(loaded.Value!.History);
         Assert.Equal("hash-text", loaded.Value.History[0].Operation);
     }
+
+    [Fact]
+    public void Last_timestamp_round_trips_and_null_loads_empty()
+    {
+        var document = new SettingsDocument { LastTimestamp = "1700000000" };
+
+        var loaded = SettingsDocument.FromJson(document.ToJson());
+        var missing = SettingsDocument.FromJson("""{"lastTimestamp":null}""");
+
+        Assert.True(loaded.Ok);
+        Assert.Equal("1700000000", loaded.Value!.LastTimestamp);
+        Assert.True(missing.Ok);
+        Assert.Equal("", missing.Value!.LastTimestamp);
+    }
 }

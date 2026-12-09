@@ -26,6 +26,7 @@ public sealed class SettingsDocument
     public string LastToolId { get; set; } = "hash-encoding";
     public int IndentSize { get; set; } = 2;
     public string LastCidr { get; set; } = "";
+    public string LastTimestamp { get; set; } = "";
     public List<HistoryEntry> History { get; set; } = new();
 
     public string ToJson() => JsonSerializer.Serialize(this, Options);
@@ -42,6 +43,7 @@ public sealed class SettingsDocument
                 document.LastToolId = "hash-encoding";
             document.IndentSize = document.IndentSize is 2 or 4 ? document.IndentSize : 2;
             document.LastCidr ??= "";
+            document.LastTimestamp ??= "";
             document.History ??= new List<HistoryEntry>();
             document.History.RemoveAll(entry => entry is null);
             foreach (var entry in document.History)
