@@ -1,6 +1,7 @@
 ﻿using System.Windows;
 using System.Windows.Controls;
 using Toolkit.App.Shell;
+using Toolkit.App.Tools.Formatter;
 using Toolkit.App.Tools.Hash;
 
 namespace Toolkit.App;
@@ -16,7 +17,8 @@ public partial class MainWindow : Window
         _store = store;
         _modules =
         [
-            new HashToolModule()
+            new HashToolModule(),
+            new FormatterToolModule()
         ];
         InitializeComponent();
         ToolList.ItemsSource = _modules;
