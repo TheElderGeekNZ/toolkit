@@ -4,6 +4,7 @@ using Toolkit.App.Shell;
 using Toolkit.App.Tools.Formatter;
 using Toolkit.App.Tools.Hash;
 using Toolkit.App.Tools.Subnet;
+using Toolkit.App.Tools.Timestamp;
 
 namespace Toolkit.App;
 
@@ -20,7 +21,8 @@ public partial class MainWindow : Window
         [
             new HashToolModule(),
             new FormatterToolModule(),
-            new SubnetToolModule()
+            new SubnetToolModule(),
+            new TimestampToolModule()
         ];
         InitializeComponent();
         ToolList.ItemsSource = _modules;
