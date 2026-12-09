@@ -13,35 +13,59 @@ public static class FormatterService
     {
         if (string.IsNullOrEmpty(source))
             return CoreResult<string>.Fail("Nothing to format.");
-        if (format != DocumentFormat.Json)
-            return CoreResult<string>.Fail("Unknown format.");
-        return JsonFormatter.Format(source, indentSize);
+        return format switch
+        {
+            DocumentFormat.Json => JsonFormatter.Format(source, indentSize),
+            DocumentFormat.Yaml => YamlFormatter.Format(source, indentSize),
+            _ => CoreResult<string>.Fail("Unknown format.")
+        };
     }
 
     public static CoreResult<string> Minify(string source, DocumentFormat format)
     {
         if (string.IsNullOrEmpty(source))
             return CoreResult<string>.Fail("Nothing to format.");
-        if (format != DocumentFormat.Json)
-            return CoreResult<string>.Fail("Unknown format.");
-        return JsonFormatter.Minify(source);
+        return format switch
+        {
+            DocumentFormat.Json => JsonFormatter.Minify(source),
+            DocumentFormat.Yaml => YamlFormatter.Minify(source),
+            _ => CoreResult<string>.Fail("Unknown format.")
+        };
     }
 
     public static CoreResult<bool> Validate(string source, DocumentFormat format)
     {
         if (string.IsNullOrEmpty(source))
             return CoreResult<bool>.Fail("Nothing to validate.");
-        if (format != DocumentFormat.Json)
-            return CoreResult<bool>.Fail("Unknown format.");
-        return JsonFormatter.Validate(source);
+        return format switch
+        {
+            DocumentFormat.Json => JsonFormatter.Validate(source),
+            DocumentFormat.Yaml => YamlFormatter.Validate(source),
+            _ => CoreResult<bool>.Fail("Unknown format.")
+        };
     }
 
     public static CoreResult<string> Convert(string source, DocumentFormat from, DocumentFormat to, int indentSize)
     {
         if (string.IsNullOrEmpty(source))
             return CoreResult<string>.Fail("Nothing to convert.");
-        if (from != DocumentFormat.Json || to != DocumentFormat.Json)
-            return CoreResult<string>.Fail("Unknown format.");
-        return JsonFormatter.Format(source, indentSize);
+        if (from == to)
+            return Format(source, from, indentSize);
+
+        CoreResult<System.Text.Json.Nodes.JsonNode?> node = from switch
+        {
+            DocumentFormat.Json => JsonFormatter.Parse(source),
+            DocumentFormat.Yaml => YamlFormatter.Parse(source),
+            _ => CoreResult<System.Text.Json.Nodes.JsonNode?>.Fail("Unknown format.")
+        };
+        if (!node.Ok)
+            return CoreResult<string>.Fail(node.Error!, node.Line, node.Column);
+
+        return to switch
+        {
+            DocumentFormat.Json => CoreResult<string>.Success(JsonFormatter.WriteNode(node.Value, indentSize, indented: true)),
+            DocumentFormat.Yaml => CoreResult<string>.Success(YamlFormatter.Write(node.Value, indentSize, flow: false)),
+            _ => CoreResult<string>.Fail("Unknown format.")
+        };
     }
 }
