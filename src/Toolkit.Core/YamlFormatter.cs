@@ -40,7 +40,7 @@ internal static class YamlFormatter
     {
         try
         {
-            if (HasBareColonKey(source))
+            if (source.Trim() == ":")
                 return CoreResult<JsonNode?>.Fail("Invalid YAML.");
 
             var stream = new YamlStream();
@@ -65,21 +65,6 @@ internal static class YamlFormatter
             EmitterSettings.Default.WithBestIndent(indentSize).WithIndentedSequences().WithNewLine("\n"));
         var yaml = serializer.Serialize(ToPlain(node));
         return flow ? yaml.Replace("\r", "").Replace("\n", "").Trim() : yaml.Trim() + "\n";
-    }
-
-    private static bool HasBareColonKey(string source)
-    {
-        var scanner = new Scanner(new StringReader(source), skipComments: true);
-        var previousWasKey = false;
-        while (scanner.MoveNext())
-        {
-            var current = scanner.Current;
-            if (previousWasKey && current is YamlDotNet.Core.Tokens.Value)
-                return true;
-            previousWasKey = current is YamlDotNet.Core.Tokens.Key;
-        }
-
-        return false;
     }
 
     private static CoreResult<string> WriteParsed(string source, int indentSize, bool flow)

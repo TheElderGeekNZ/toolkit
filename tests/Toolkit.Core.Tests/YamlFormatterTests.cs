@@ -27,6 +27,22 @@ public class YamlFormatterTests
     }
 
     [Fact]
+    public void Empty_key_with_value_is_valid_yaml()
+    {
+        var result = FormatterService.Validate(": hello", DocumentFormat.Yaml);
+
+        Assert.True(result.Ok);
+    }
+
+    [Fact]
+    public void Sequence_item_empty_key_is_valid_yaml()
+    {
+        var result = FormatterService.Validate("- :", DocumentFormat.Yaml);
+
+        Assert.True(result.Ok);
+    }
+
+    [Fact]
     public void Custom_tag_is_rejected()
     {
         var result = FormatterService.Validate(
