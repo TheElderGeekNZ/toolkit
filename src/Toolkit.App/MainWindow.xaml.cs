@@ -1,0 +1,59 @@
+﻿using System.Windows;
+using System.Windows.Controls;
+using Toolkit.App.Shell;
+using Toolkit.App.Tools.Hash;
+
+namespace Toolkit.App;
+
+public partial class MainWindow : Window
+{
+    private readonly SettingsStore _store;
+    private readonly List<IToolModule> _modules;
+    private bool _loading = true;
+
+    public MainWindow(SettingsStore store)
+    {
+        _store = store;
+        _modules =
+        [
+            new HashToolModule()
+        ];
+        InitializeComponent();
+        ToolList.ItemsSource = _modules;
+        var selected = _modules.FirstOrDefault(module => module.Id == store.Current.LastToolId) ?? _modules[0];
+        ToolList.SelectedItem = selected;
+        _loading = false;
+        ShowModule(selected);
+    }
+
+    private void ToolList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading || ToolList.SelectedItem is not IToolModule module)
+            return;
+        _store.Current.LastToolId = module.Id;
+        if (!_store.Save() && ToolContent.Content is FrameworkElement { DataContext: ViewModelBase model })
+            model.Status = "Settings could not be saved.";
+        ShowModule(module);
+    }
+
+    private void ShowModule(IToolModule module)
+    {
+        try
+        {
+            var view = module.CreateView(_store.Current, _store);
+            ToolContent.Content = view;
+            if (_store.StartupStatus is not null && view.DataContext is ViewModelBase model && string.IsNullOrEmpty(model.Status))
+                model.Status = _store.StartupStatus;
+        }
+        catch (Exception ex)
+        {
+            ToolContent.Content = new TextBlock { Text = ex.Message, Margin = new Thickness(12), TextWrapping = TextWrapping.Wrap };
+        }
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        _store.Save();
+        base.OnClosed(e);
+    }
+}
