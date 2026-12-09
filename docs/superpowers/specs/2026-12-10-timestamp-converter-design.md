@@ -116,7 +116,7 @@ Expected failures do not throw.
 | Digit length other than 1–10 or 13, or text that is not ISO-8601 | `Enter Unix seconds, Unix milliseconds, or an ISO-8601 timestamp.` |
 | Instant outside `DateTimeOffset` year 1 through 9999 | `That timestamp is outside the supported range.` |
 
-Unix seconds outside `-62135596800` through `253402300799` are outside that range. `253402300800` fails.
+Digit length is decided before the range. A 1–10 digit value is seconds, and a 13-digit value is milliseconds. `FromUnixTimeSeconds` or `FromUnixTimeMilliseconds` throws for an instant outside year 1 through 9999, and that throw becomes the range message. `253402300800` has 12 digits, so it uses the unrecognized message.
 
 A failure sets the status to that text and leaves the previous results and `lastTimestamp` unchanged.
 
@@ -139,7 +139,7 @@ A successful Convert or Now shows `Converted.` when the settings save returns tr
 - `"-"`, `"abc"`, `"+1700000000"`, an 11-digit number, a 12-digit number, and a 14-digit number fail with `Enter Unix seconds, Unix milliseconds, or an ISO-8601 timestamp.`
 - `0` is Unix seconds `0` and UTC text `1970-01-01T00:00:00.0000000Z`.
 - `2023-11-14` is midnight UTC, `2023-11-14T00:00:00.0000000Z`.
-- `253402300800` fails with `That timestamp is outside the supported range.`
+- `253402300800` has 12 digits, so it fails with `Enter Unix seconds, Unix milliseconds, or an ISO-8601 timestamp.`
 
 The view is checked by hand: paste `1700000000`, press Enter, run Now, copy the UTC row, close, launch again, and confirm the input restored while the results start empty.
 
