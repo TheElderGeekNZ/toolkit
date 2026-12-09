@@ -16,6 +16,7 @@ public static class FormatterService
         return format switch
         {
             DocumentFormat.Json => JsonFormatter.Format(source, indentSize),
+            DocumentFormat.Xml => XmlFormatter.Format(source, indentSize),
             DocumentFormat.Yaml => YamlFormatter.Format(source, indentSize),
             _ => CoreResult<string>.Fail("Unknown format.")
         };
@@ -28,6 +29,7 @@ public static class FormatterService
         return format switch
         {
             DocumentFormat.Json => JsonFormatter.Minify(source),
+            DocumentFormat.Xml => XmlFormatter.Minify(source),
             DocumentFormat.Yaml => YamlFormatter.Minify(source),
             _ => CoreResult<string>.Fail("Unknown format.")
         };
@@ -40,6 +42,7 @@ public static class FormatterService
         return format switch
         {
             DocumentFormat.Json => JsonFormatter.Validate(source),
+            DocumentFormat.Xml => XmlFormatter.Validate(source),
             DocumentFormat.Yaml => YamlFormatter.Validate(source),
             _ => CoreResult<bool>.Fail("Unknown format.")
         };
@@ -52,10 +55,11 @@ public static class FormatterService
         if (from == to)
             return Format(source, from, indentSize);
 
-        CoreResult<System.Text.Json.Nodes.JsonNode?> node = from switch
+        var node = from switch
         {
             DocumentFormat.Json => JsonFormatter.Parse(source),
             DocumentFormat.Yaml => YamlFormatter.Parse(source),
+            DocumentFormat.Xml => ParseXml(source),
             _ => CoreResult<System.Text.Json.Nodes.JsonNode?>.Fail("Unknown format.")
         };
         if (!node.Ok)
@@ -65,7 +69,16 @@ public static class FormatterService
         {
             DocumentFormat.Json => CoreResult<string>.Success(JsonFormatter.WriteNode(node.Value, indentSize, indented: true)),
             DocumentFormat.Yaml => CoreResult<string>.Success(YamlFormatter.Write(node.Value, indentSize, flow: false)),
+            DocumentFormat.Xml => XmlFormatter.FromJsonNode(node.Value, indentSize),
             _ => CoreResult<string>.Fail("Unknown format.")
         };
+    }
+
+    private static CoreResult<System.Text.Json.Nodes.JsonNode?> ParseXml(string source)
+    {
+        var document = XmlFormatter.Parse(source);
+        if (!document.Ok)
+            return CoreResult<System.Text.Json.Nodes.JsonNode?>.Fail(document.Error!, document.Line, document.Column);
+        return CoreResult<System.Text.Json.Nodes.JsonNode?>.Success(XmlFormatter.ToJsonNode(document.Value!));
     }
 }
