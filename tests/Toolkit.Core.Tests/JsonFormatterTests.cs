@@ -50,4 +50,33 @@ public class JsonFormatterTests
         Assert.True(result.Ok);
         Assert.Contains("\n", result.Value);
     }
+
+    [Fact]
+    public void Root_whole_number_is_written_without_a_decimal_point()
+    {
+        var result = FormatterService.Format("1.0", DocumentFormat.Json, 2);
+
+        Assert.True(result.Ok);
+        Assert.Equal("1", result.Value);
+        Assert.DoesNotContain(".", result.Value);
+    }
+
+    [Fact]
+    public void Nested_whole_number_is_written_as_an_integer()
+    {
+        var result = FormatterService.Format("""{"n":1.0}""", DocumentFormat.Json, 2);
+
+        Assert.True(result.Ok);
+        Assert.Contains("1", result.Value);
+        Assert.DoesNotContain(".", result.Value);
+    }
+
+    [Fact]
+    public void Number_at_two_to_the_63_is_not_cast_to_int64_min()
+    {
+        var result = FormatterService.Format("9223372036854775808", DocumentFormat.Json, 2);
+
+        Assert.True(result.Ok);
+        Assert.DoesNotContain("-9223372036854775808", result.Value);
+    }
 }

@@ -37,7 +37,7 @@ internal static class JsonFormatter
     {
         if (node is null)
             return "null";
-        Normalize(node);
+        node = Normalize(node);
         var options = new JsonSerializerOptions { WriteIndented = indented };
         if (indented)
             options.IndentSize = indentSize;
@@ -52,8 +52,11 @@ internal static class JsonFormatter
         return CoreResult<string>.Success(WriteNode(parsed.Value, indentSize, indented));
     }
 
-    public static void Normalize(JsonNode node)
+    public static JsonNode Normalize(JsonNode node)
     {
+        if (node is JsonValue value && TryWholeNumber(value, out var integer))
+            return JsonValue.Create(integer);
+
         if (node is JsonObject obj)
         {
             foreach (var key in obj.Select(pair => pair.Key).ToList())
@@ -61,10 +64,9 @@ internal static class JsonFormatter
                 var child = obj[key];
                 if (child is null)
                     continue;
-                if (child is JsonValue value && TryWholeNumber(value, out var integer))
-                    obj[key] = JsonValue.Create(integer);
-                else
-                    Normalize(child);
+                var normalized = Normalize(child);
+                if (!ReferenceEquals(normalized, child))
+                    obj[key] = normalized;
             }
         }
         else if (node is JsonArray array)
@@ -74,12 +76,13 @@ internal static class JsonFormatter
                 var child = array[i];
                 if (child is null)
                     continue;
-                if (child is JsonValue value && TryWholeNumber(value, out var integer))
-                    array[i] = JsonValue.Create(integer);
-                else
-                    Normalize(child);
+                var normalized = Normalize(child);
+                if (!ReferenceEquals(normalized, child))
+                    array[i] = normalized;
             }
         }
+
+        return node;
     }
 
     private static bool TryWholeNumber(JsonValue value, out long integer)
@@ -87,13 +90,20 @@ internal static class JsonFormatter
         integer = 0;
         if (value.TryGetValue<long>(out _))
             return false;
-        if (!value.TryGetValue<double>(out var number))
+        if (!value.TryGetValue<double>(out var number) || !double.IsFinite(number))
             return false;
-        if (double.IsNaN(number) || double.IsInfinity(number) || number != Math.Truncate(number))
+
+        var truncated = Math.Truncate(number);
+        if (number != truncated)
             return false;
-        if (number < long.MinValue || number > long.MaxValue)
+
+        // (double)long.MaxValue is 2^63, which is not a long. Reject that bound
+        // before casting so an out-of-range double is left unchanged.
+        const double longRangeExclusiveMax = 9223372036854775808d;
+        if (truncated < (double)long.MinValue || truncated >= longRangeExclusiveMax)
             return false;
-        integer = (long)number;
-        return true;
+
+        integer = (long)truncated;
+        return (double)integer == truncated;
     }
 }
