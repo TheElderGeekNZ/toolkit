@@ -35,8 +35,17 @@ public partial class RegexView : UserControl
     {
         try
         {
+            var textView = SubjectEditor.TextArea.TextView;
             _colorizer.Matches = _model.Matches;
-            SubjectEditor.TextArea.TextView.Redraw();
+            _colorizer.BeginColoring();
+            RedrawSubject(textView);
+            if (_colorizer.Failure is string message)
+            {
+                _colorizer.Matches = [];
+                _colorizer.StopRecordingFailure();
+                RedrawSubject(textView);
+                _model.Status = message;
+            }
         }
         catch (Exception ex)
         {
@@ -45,21 +54,48 @@ public partial class RegexView : UserControl
         }
     }
 
+    private static void RedrawSubject(TextView textView)
+    {
+        textView.Redraw();
+        if (textView.IsLoaded && textView.ActualHeight > 0)
+            textView.EnsureVisualLines();
+    }
+
     private sealed class MatchColorizer : DocumentColorizingTransformer
     {
+        private bool _recordFailure = true;
+
         public IReadOnlyList<RegexMatch> Matches { get; set; } = [];
+
+        public string? Failure { get; private set; }
+
+        public void BeginColoring()
+        {
+            Failure = null;
+            _recordFailure = true;
+        }
+
+        public void StopRecordingFailure() => _recordFailure = false;
 
         protected override void ColorizeLine(DocumentLine line)
         {
-            foreach (var match in Matches)
+            try
             {
-                if (match.Length <= 0)
-                    continue;
-                var start = Math.Max(match.Index, line.Offset);
-                var end = Math.Min(match.Index + match.Length, line.EndOffset);
-                if (start >= end)
-                    continue;
-                ChangeLinePart(start, end, element => element.TextRunProperties.SetBackgroundBrush(Brushes.Yellow));
+                foreach (var match in Matches)
+                {
+                    if (match.Length <= 0)
+                        continue;
+                    var start = Math.Max(match.Index, line.Offset);
+                    var end = Math.Min(match.Index + match.Length, line.EndOffset);
+                    if (start >= end)
+                        continue;
+                    ChangeLinePart(start, end, element => element.TextRunProperties.SetBackgroundBrush(Brushes.Yellow));
+                }
+            }
+            catch (Exception ex)
+            {
+                if (_recordFailure)
+                    Failure = ex.Message;
             }
         }
     }

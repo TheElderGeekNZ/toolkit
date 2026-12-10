@@ -20,7 +20,6 @@ public sealed class RegexViewModel : ViewModelBase
         _ignoreCase = settings.RegexIgnoreCase;
         _multiline = settings.RegexMultiline;
         _singleline = settings.RegexSingleline;
-        Retest();
     }
 
     public string Pattern
@@ -89,12 +88,12 @@ public sealed class RegexViewModel : ViewModelBase
             return;
         }
 
-        Matches = result.Value!.Matches;
-        Status = Matches.Count switch
+        var matches = result.Value!.Matches;
+        Status = matches.Count switch
         {
             0 => "No matches.",
             1 => "1 match.",
-            _ => $"{Matches.Count} matches."
+            _ => $"{matches.Count} matches."
         };
         _store.Current.LastRegexPattern = Pattern.Trim();
         _store.Current.RegexIgnoreCase = IgnoreCase;
@@ -102,5 +101,6 @@ public sealed class RegexViewModel : ViewModelBase
         _store.Current.RegexSingleline = Singleline;
         if (!_store.Save())
             Status = "Settings could not be saved.";
+        Matches = matches;
     }
 }
