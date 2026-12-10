@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using Toolkit.App.Shell;
 using Toolkit.App.Tools.Formatter;
 using Toolkit.App.Tools.Hash;
+using Toolkit.App.Tools.Regex;
 using Toolkit.App.Tools.Subnet;
 using Toolkit.App.Tools.Timestamp;
 
@@ -22,7 +23,8 @@ public partial class MainWindow : Window
             new HashToolModule(),
             new FormatterToolModule(),
             new SubnetToolModule(),
-            new TimestampToolModule()
+            new TimestampToolModule(),
+            new RegexToolModule()
         ];
         InitializeComponent();
         ToolList.ItemsSource = _modules;
