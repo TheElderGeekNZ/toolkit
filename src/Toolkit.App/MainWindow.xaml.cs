@@ -1,6 +1,7 @@
 ﻿using System.Windows;
 using System.Windows.Controls;
 using Toolkit.App.Shell;
+using Toolkit.App.Tools.Environment;
 using Toolkit.App.Tools.Formatter;
 using Toolkit.App.Tools.Hash;
 using Toolkit.App.Tools.Regex;
@@ -24,7 +25,8 @@ public partial class MainWindow : Window
             new FormatterToolModule(),
             new SubnetToolModule(),
             new TimestampToolModule(),
-            new RegexToolModule()
+            new RegexToolModule(),
+            new EnvironmentToolModule()
         ];
         InitializeComponent();
         ToolList.ItemsSource = _modules;
