@@ -140,4 +140,18 @@ public class SettingsDocumentTests
         Assert.Equal("", missing.Value!.LastRegexPattern);
         Assert.False(missing.Value.RegexIgnoreCase);
     }
+
+    [Fact]
+    public void Last_dns_name_round_trips_and_null_loads_empty()
+    {
+        var document = new SettingsDocument { LastDnsName = "example.com" };
+
+        var loaded = SettingsDocument.FromJson(document.ToJson());
+        var missing = SettingsDocument.FromJson("""{"lastDnsName":null}""");
+
+        Assert.True(loaded.Ok);
+        Assert.Equal("example.com", loaded.Value!.LastDnsName);
+        Assert.True(missing.Ok);
+        Assert.Equal("", missing.Value!.LastDnsName);
+    }
 }
