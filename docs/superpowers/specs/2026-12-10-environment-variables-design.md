@@ -12,7 +12,12 @@ This is F009 from the backlog. The first version edits the current user's variab
 ## Decisions
 
 - The tool joins the existing WPF shell. `Toolkit.Core` owns loading, saving, deleting, sorting, and filtering. `Toolkit.App` owns the view.
-- The only code that calls `Environment.GetEnvironmentVariables` or `Environment.SetEnvironmentVariable` is `WindowsEnvironmentStore`. Tests use a fake store and never change the real user environment.
+- Process reads call `Environment.GetEnvironmentVariables(EnvironmentVariableTarget.Process)` in `WindowsEnvironmentStore` and skip values that are not strings. That is the only `Environment.GetEnvironmentVariables` call. The store does not call `Environment.SetEnvironmentVariable`.
+- User reads and writes go through `HKCU\Environment`. An internal helper takes the open `RegistryKey`. `WindowsEnvironmentStore` opens `HKCU\Environment`, calls the helper, and then broadcasts. Each user value is read with `RegistryValueOptions.DoNotExpandEnvironmentNames`, so a `REG_EXPAND_SZ` value comes back unexpanded. Values that are not strings are skipped.
+- A new user name is written as `RegistryValueKind.String` (`REG_SZ`). An existing user name is written back with its current `RegistryValueKind`, so `REG_EXPAND_SZ` stays `REG_EXPAND_SZ`. The write and the delete use the stored spelling when the name matches under `StringComparison.OrdinalIgnoreCase`.
+- A user name of 255 characters or more throws `ArgumentException` before any registry write. A null name, an empty name, and a name containing `=` are rejected before any registry write. Deleting a user name removes that registry value. Deleting a missing name is a successful no-op.
+- After a successful user write or delete, `WindowsEnvironmentStore` broadcasts `WM_SETTINGCHANGE` with `lParam` `"Environment"`, using `SendMessageTimeout` to `HWND_BROADCAST`, `SMTO_ABORTIFHUNG`, and a 1000 ms timeout.
+- Service tests use a fake store. Registry tests use a temporary key at `HKCU\Software\ToolkitEnvTests\{guid}` and delete that tree in a `finally` block. They do not open `HKCU\Environment` and never change the real user environment.
 - User and process variables are two lists. The same name can appear in both. An edit touches only the user list.
 - A name match ignores case with `StringComparer.OrdinalIgnoreCase`. The stored spelling stays. This version does not change the spelling of an existing name.
 - The value is stored exactly as typed. It is not trimmed.
@@ -64,7 +69,7 @@ public sealed class EnvironmentService
 }
 ```
 
-`Read` returns a copy. A null value from Windows is skipped. `SetUser(name, null)` deletes that user variable. `WindowsEnvironmentStore` implements the interface with `Environment.GetEnvironmentVariables` and `Environment.SetEnvironmentVariable` for `EnvironmentVariableTarget.User`.
+`Read` returns a copy. A value that is not a string is skipped. `SetUser(name, null)` deletes that user variable, and a missing name does not throw. `WindowsEnvironmentStore.Read(EnvironmentVariableTarget.Process)` uses `Environment.GetEnvironmentVariables(EnvironmentVariableTarget.Process)`. User reads and writes use `HKCU\Environment` without expanding environment names, and an existing value keeps its registry type.
 
 `Load` reads `EnvironmentVariableTarget.User` and `EnvironmentVariableTarget.Process`. Each list is sorted by name with `StringComparer.OrdinalIgnoreCase`. The stored spelling and the value are unchanged. The process target is the environment block this process inherited. It includes machine and user values as they were when Toolkit started. Saving a user variable does not add it to the process list until Toolkit is started again.
 
@@ -119,6 +124,7 @@ Expected failures return a `CoreResult` and do not throw. The service catches an
 | Delete with no remembered name | `Select a variable.` |
 | Successful Save | `Saved.` |
 | Successful Delete | `Deleted.` |
+| User name of 255 characters or more | `Environment variable name or value is too long. (Parameter 'name')` |
 | Store exception | The exception message |
 
 `Select a variable.` is decided in the view model and does not call the store. `DeleteUser` of a blank name returns `Enter a name.` and does not call the store.
@@ -131,7 +137,13 @@ When a rename saves the new name and deleting the old name throws, the result is
 
 ## Testing
 
-`tests/Toolkit.Core.Tests/EnvironmentServiceTests.cs` covers `EnvironmentService` through a fake `IEnvironmentStore`. There is no app test project. `WindowsEnvironmentStore` is not unit tested.
+`tests/Toolkit.Core.Tests/EnvironmentServiceTests.cs` covers `EnvironmentService` through a fake `IEnvironmentStore`. `tests/Toolkit.Core.Tests/UserEnvironmentRegistryTests.cs` covers the user registry helper on a temporary key under `HKCU\Software\ToolkitEnvTests`. There is no app test project. Those registry tests do not open `HKCU\Environment`.
+
+- An `ExpandString` value `%SystemRoot%\system32` reads back as that same string.
+- Writing a new value for that existing name keeps `RegistryValueKind.ExpandString` and the stored spelling.
+- A new name is `RegistryValueKind.String`.
+- Deleting a name removes it. Deleting a missing name does not throw.
+- A name of 255 `A` characters throws `ArgumentException` and leaves the test key unchanged.
 
 - A user store `{ "B" = "2", "a" = "1" }` and a process store `{ "PATH" = "C:\\Windows", "A" = "from-process" }` loads as user `a` then `B`, and process `A` then `PATH`.
 - A user `PATH` and a process `PATH` both stay in their own lists.

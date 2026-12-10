@@ -11,7 +11,7 @@
 ## Global Constraints
 
 - The tool joins the existing WPF shell. `Toolkit.Core` owns loading, saving, deleting, sorting, and filtering. `Toolkit.App` owns the view.
-- The only code that calls `Environment.GetEnvironmentVariables` or `Environment.SetEnvironmentVariable` is `WindowsEnvironmentStore`. Tests use a fake store and never change the real user environment.
+- Process reads call `Environment.GetEnvironmentVariables(EnvironmentVariableTarget.Process)` in `WindowsEnvironmentStore` and skip values that are not strings. User reads and writes go through `HKCU\Environment`, read with `RegistryValueOptions.DoNotExpandEnvironmentNames`, and an existing value keeps its registry type and stored spelling. A user name of 255 characters or more throws `ArgumentException` before any registry write. A successful user write or delete broadcasts `WM_SETTINGCHANGE` with `lParam` `"Environment"`. Tests use a fake store or a temporary registry key and never change the real user environment. They do not open `HKCU\Environment`.
 - User and process variables are two lists. The same name can appear in both. An edit touches only the user list.
 - A name match ignores case with `StringComparer.OrdinalIgnoreCase`. The stored spelling stays. This version does not change the spelling of an existing name.
 - The value is stored exactly as typed. It is not trimmed.
@@ -326,15 +326,47 @@ Create `src/Toolkit.Core/WindowsEnvironmentStore.cs`:
 
 ```csharp
 using System.Collections;
+using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
+using Microsoft.Win32;
 
 namespace Toolkit.Core;
 
+[SupportedOSPlatform("windows")]
 public sealed class WindowsEnvironmentStore : IEnvironmentStore
 {
+    private const int HWND_BROADCAST = 0xffff;
+    private const int WM_SETTINGCHANGE = 0x001A;
+    private const int SMTO_ABORTIFHUNG = 0x0002;
+
     public IReadOnlyDictionary<string, string> Read(EnvironmentVariableTarget target)
     {
+        if (target == EnvironmentVariableTarget.User)
+            return ReadUser();
+
+        if (target == EnvironmentVariableTarget.Process)
+            return ReadProcess();
+
+        throw new ArgumentOutOfRangeException(nameof(target), target, "Only process and user targets are supported.");
+    }
+
+    public void SetUser(string name, string? value)
+    {
+        using RegistryKey key = OpenUserEnvironmentKey(writable: true);
+        UserEnvironmentRegistry.Set(key, name, value);
+        BroadcastEnvironmentChange();
+    }
+
+    private static IReadOnlyDictionary<string, string> ReadUser()
+    {
+        using RegistryKey key = OpenUserEnvironmentKey(writable: false);
+        return UserEnvironmentRegistry.Read(key);
+    }
+
+    private static IReadOnlyDictionary<string, string> ReadProcess()
+    {
         var copy = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (DictionaryEntry entry in Environment.GetEnvironmentVariables(target))
+        foreach (DictionaryEntry entry in Environment.GetEnvironmentVariables(EnvironmentVariableTarget.Process))
         {
             if (entry.Key is string key && entry.Value is string value)
                 copy[key] = value;
@@ -343,9 +375,89 @@ public sealed class WindowsEnvironmentStore : IEnvironmentStore
         return copy;
     }
 
-    public void SetUser(string name, string? value)
+    private static RegistryKey OpenUserEnvironmentKey(bool writable)
     {
-        Environment.SetEnvironmentVariable(name, value, EnvironmentVariableTarget.User);
+        return Registry.CurrentUser.OpenSubKey("Environment", writable)
+            ?? throw new InvalidOperationException("The user environment registry key is missing.");
+    }
+
+    private static void BroadcastEnvironmentChange()
+    {
+        SendMessageTimeout(
+            new IntPtr(HWND_BROADCAST),
+            WM_SETTINGCHANGE,
+            IntPtr.Zero,
+            "Environment",
+            SMTO_ABORTIFHUNG,
+            1000,
+            out _);
+    }
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr SendMessageTimeout(
+        IntPtr hWnd,
+        int msg,
+        IntPtr wParam,
+        string lParam,
+        int fuFlags,
+        int uTimeout,
+        out IntPtr lpdwResult);
+}
+
+[SupportedOSPlatform("windows")]
+internal static class UserEnvironmentRegistry
+{
+    internal static IReadOnlyDictionary<string, string> Read(RegistryKey key)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+
+        var copy = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (string name in key.GetValueNames())
+        {
+            object? raw = key.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
+            if (raw is string value)
+                copy[name] = value;
+        }
+
+        return copy;
+    }
+
+    internal static void Set(RegistryKey key, string name, string? value)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        ArgumentException.ThrowIfNullOrEmpty(name);
+        if (name.Contains('='))
+            throw new ArgumentException("Environment variable name cannot contain '='.", nameof(name));
+        if (name.Length >= 255)
+            throw new ArgumentException("Environment variable name or value is too long.", nameof(name));
+
+        string? storedName = FindStoredName(key, name);
+        if (value is null)
+        {
+            if (storedName is not null)
+                key.DeleteValue(storedName, throwOnMissingValue: false);
+            return;
+        }
+
+        if (storedName is null)
+        {
+            key.SetValue(name, value, RegistryValueKind.String);
+            return;
+        }
+
+        RegistryValueKind kind = key.GetValueKind(storedName);
+        key.SetValue(storedName, value, kind);
+    }
+
+    private static string? FindStoredName(RegistryKey key, string name)
+    {
+        foreach (string existing in key.GetValueNames())
+        {
+            if (string.Equals(existing, name, StringComparison.OrdinalIgnoreCase))
+                return existing;
+        }
+
+        return null;
     }
 }
 ```
@@ -941,7 +1053,7 @@ Spec coverage:
 - Filter, Add, Save, Delete, Refresh, Enter, and the confirmation are Task 2.
 - No settings, no new package, and the sixth sidebar entry are Task 2.
 - The manual name `TOOLKIT_ENV_TEST` is Task 3.
-- `WindowsEnvironmentStore` is not unit tested. The fake store covers the service.
+- The user registry helper is unit tested on a temporary key. The fake store covers the service. Tests do not open `HKCU\Environment`.
 
 Placeholders: none.
 
