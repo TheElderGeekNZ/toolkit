@@ -73,6 +73,14 @@ public class DnsMessageTests
         Assert.Equal("The DNS response could not be read.", DnsMessage.Parse(packet, 1).Error);
     }
 
+    [Fact]
+    public void Null_mx_shows_the_root()
+    {
+        var result = DnsMessage.Parse(DnsPackets.Response(1, 0, DnsRecordType.Mx, [0, 0, 0]), 1);
+
+        Assert.Equal("0 .", Assert.Single(result.Value!.Records).Data);
+    }
+
     private static byte[] Txt(params string[] parts)
     {
         using var message = new MemoryStream();

@@ -149,7 +149,7 @@ public static class DnsMessage
             {
                 if (end < 0)
                     end = position + 1;
-                name = string.Join('.', labels);
+                name = labels.Count == 0 ? "." : string.Join('.', labels);
                 offset = end;
                 return true;
             }

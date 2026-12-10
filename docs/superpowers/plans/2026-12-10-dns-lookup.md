@@ -307,6 +307,14 @@ public class DnsMessageTests
         Assert.Equal("The DNS response could not be read.", DnsMessage.Parse(packet, 1).Error);
     }
 
+    [Fact]
+    public void Null_mx_shows_the_root()
+    {
+        var result = DnsMessage.Parse(DnsPackets.Response(1, 0, DnsRecordType.Mx, [0, 0, 0]), 1);
+
+        Assert.Equal("0 .", Assert.Single(result.Value!.Records).Data);
+    }
+
     private static byte[] Txt(params string[] parts)
     {
         using var message = new MemoryStream();
@@ -508,7 +516,7 @@ public static class DnsMessage
             {
                 if (end < 0)
                     end = position + 1;
-                name = string.Join('.', labels);
+                name = labels.Count == 0 ? "." : string.Join('.', labels);
                 offset = end;
                 return true;
             }
@@ -950,40 +958,53 @@ public sealed class WindowsDnsTransport : IDnsTransport
 {
     public byte[] Query(IPAddress server, byte[] request, int timeoutMilliseconds)
     {
+        var deadline = Environment.TickCount64 + timeoutMilliseconds;
         using var udp = new UdpClient(server.AddressFamily);
-        udp.Client.ReceiveTimeout = timeoutMilliseconds;
-        udp.Client.SendTimeout = timeoutMilliseconds;
         udp.Connect(server, 53);
+        var receive = Remaining(deadline);
+        udp.Client.ReceiveTimeout = receive;
+        udp.Client.SendTimeout = receive;
         udp.Send(request, request.Length);
         var any = server.AddressFamily == AddressFamily.InterNetworkV6 ? IPAddress.IPv6Any : IPAddress.Any;
         var remote = new IPEndPoint(any, 0);
         var response = udp.Receive(ref remote);
         if (response.Length >= 3 && (response[2] & 0x02) != 0)
-            return QueryTcp(server, request, timeoutMilliseconds);
+            return QueryTcp(server, request, deadline);
         return response;
     }
 
-    private static byte[] QueryTcp(IPAddress server, byte[] request, int timeoutMilliseconds)
+    private static byte[] QueryTcp(IPAddress server, byte[] request, long deadline)
     {
         using var client = new TcpClient(server.AddressFamily);
-        client.ReceiveTimeout = timeoutMilliseconds;
-        client.SendTimeout = timeoutMilliseconds;
-        ConnectWithin(client, server, timeoutMilliseconds);
+        var receive = Remaining(deadline);
+        client.ReceiveTimeout = receive;
+        client.SendTimeout = receive;
+        ConnectWithin(client, server, receive);
         var stream = client.GetStream();
         stream.WriteByte((byte)(request.Length >> 8));
         stream.WriteByte((byte)request.Length);
         stream.Write(request);
-        var lengthBytes = ReadExact(stream, 2);
+        var lengthBytes = ReadExact(stream, 2, deadline);
         var length = (lengthBytes[0] << 8) | lengthBytes[1];
-        return ReadExact(stream, length);
+        return ReadExact(stream, length, deadline);
     }
 
     private static void ConnectWithin(TcpClient client, IPAddress server, int timeoutMilliseconds)
     {
+        using var cancel = new CancellationTokenSource(timeoutMilliseconds);
+        var connect = client.ConnectAsync(server, 53, cancel.Token).AsTask();
         try
         {
-            if (!client.ConnectAsync(server, 53).Wait(timeoutMilliseconds))
+            if (!connect.Wait(timeoutMilliseconds))
+            {
+                cancel.Cancel();
+                Observe(connect);
                 throw new TimeoutException("The DNS server did not respond.");
+            }
+        }
+        catch (AggregateException ex) when (ex.InnerException is OperationCanceledException)
+        {
+            throw new TimeoutException("The DNS server did not respond.");
         }
         catch (AggregateException ex) when (ex.InnerException is IOException or SocketException or TimeoutException)
         {
@@ -991,12 +1012,22 @@ public sealed class WindowsDnsTransport : IDnsTransport
         }
     }
 
-    private static byte[] ReadExact(NetworkStream stream, int length)
+    private static void Observe(Task connect)
+    {
+        connect.ContinueWith(
+            task => _ = task.Exception,
+            CancellationToken.None,
+            TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
+    }
+
+    private static byte[] ReadExact(NetworkStream stream, int length, long deadline)
     {
         var buffer = new byte[length];
         var read = 0;
         while (read < length)
         {
+            stream.ReadTimeout = Remaining(deadline);
             var count = stream.Read(buffer, read, length - read);
             if (count == 0)
                 throw new IOException("The DNS server did not respond.");
@@ -1004,6 +1035,14 @@ public sealed class WindowsDnsTransport : IDnsTransport
         }
 
         return buffer;
+    }
+
+    private static int Remaining(long deadline)
+    {
+        var left = deadline - Environment.TickCount64;
+        if (left <= 0)
+            throw new TimeoutException("The DNS server did not respond.");
+        return left > int.MaxValue ? int.MaxValue : (int)left;
     }
 }
 ```
@@ -1055,6 +1094,7 @@ Create `src/Toolkit.App/Tools/Dns/DnsViewModel.cs`:
 
 ```csharp
 using System.Globalization;
+using System.Windows;
 using System.Windows.Input;
 using Toolkit.App.Shell;
 using Toolkit.Core;
@@ -1069,6 +1109,7 @@ public sealed class DnsViewModel : ViewModelBase
     private readonly DnsLookupService _service;
     private string _name;
     private IReadOnlyList<DnsRow> _rows = [];
+    private int _busy;
 
     public DnsViewModel(SettingsDocument settings, ISettingsStore store, DnsLookupService service)
     {
@@ -1084,29 +1125,71 @@ public sealed class DnsViewModel : ViewModelBase
 
     private void Lookup()
     {
-        var result = _service.Lookup(Name);
-        if (!result.Ok)
-        {
-            Status = result.Error!;
+        if (Interlocked.CompareExchange(ref _busy, 1, 0) != 0)
             return;
-        }
 
-        var trimmed = Name.Trim();
-        Name = trimmed;
-        Rows = result.Value!.Records.Select(record => new DnsRow(
-            Display(record.Type),
-            record.Name,
-            record.Ttl.ToString(CultureInfo.InvariantCulture),
-            record.Data)).ToList();
-        _store.Current.LastDnsName = trimmed;
-        Status = Rows.Count switch
+        var name = Name;
+        Task.Run(() =>
         {
-            0 => "No records.",
-            1 => "1 record.",
-            _ => $"{Rows.Count} records."
-        };
-        if (!_store.Save())
-            Status = "Settings could not be saved.";
+            CoreResult<DnsAnswer> result;
+            try
+            {
+                result = _service.Lookup(name);
+            }
+            catch (Exception ex)
+            {
+                Post(() =>
+                {
+                    Status = ex.Message;
+                    Interlocked.Exchange(ref _busy, 0);
+                });
+                return;
+            }
+
+            Post(() => Apply(name, result));
+        });
+    }
+
+    private void Apply(string name, CoreResult<DnsAnswer> result)
+    {
+        try
+        {
+            if (!result.Ok)
+            {
+                Status = result.Error!;
+                return;
+            }
+
+            var trimmed = name.Trim();
+            Name = trimmed;
+            Rows = result.Value!.Records.Select(record => new DnsRow(
+                Display(record.Type),
+                record.Name,
+                record.Ttl.ToString(CultureInfo.InvariantCulture),
+                record.Data)).ToList();
+            _store.Current.LastDnsName = trimmed;
+            Status = Rows.Count switch
+            {
+                0 => "No records.",
+                1 => "1 record.",
+                _ => $"{Rows.Count} records."
+            };
+            if (!_store.Save())
+                Status = "Settings could not be saved.";
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _busy, 0);
+        }
+    }
+
+    private static void Post(Action action)
+    {
+        var dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher is null || dispatcher.CheckAccess())
+            action();
+        else
+            dispatcher.Invoke(action);
     }
 
     private static string Display(DnsRecordType type) => type switch

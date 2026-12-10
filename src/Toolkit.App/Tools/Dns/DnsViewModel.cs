@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Windows;
 using System.Windows.Input;
 using Toolkit.App.Shell;
 using Toolkit.Core;
@@ -13,6 +14,7 @@ public sealed class DnsViewModel : ViewModelBase
     private readonly DnsLookupService _service;
     private string _name;
     private IReadOnlyList<DnsRow> _rows = [];
+    private int _busy;
 
     public DnsViewModel(SettingsDocument settings, ISettingsStore store, DnsLookupService service)
     {
@@ -28,29 +30,71 @@ public sealed class DnsViewModel : ViewModelBase
 
     private void Lookup()
     {
-        var result = _service.Lookup(Name);
-        if (!result.Ok)
-        {
-            Status = result.Error!;
+        if (Interlocked.CompareExchange(ref _busy, 1, 0) != 0)
             return;
-        }
 
-        var trimmed = Name.Trim();
-        Name = trimmed;
-        Rows = result.Value!.Records.Select(record => new DnsRow(
-            Display(record.Type),
-            record.Name,
-            record.Ttl.ToString(CultureInfo.InvariantCulture),
-            record.Data)).ToList();
-        _store.Current.LastDnsName = trimmed;
-        Status = Rows.Count switch
+        var name = Name;
+        Task.Run(() =>
         {
-            0 => "No records.",
-            1 => "1 record.",
-            _ => $"{Rows.Count} records."
-        };
-        if (!_store.Save())
-            Status = "Settings could not be saved.";
+            CoreResult<DnsAnswer> result;
+            try
+            {
+                result = _service.Lookup(name);
+            }
+            catch (Exception ex)
+            {
+                Post(() =>
+                {
+                    Status = ex.Message;
+                    Interlocked.Exchange(ref _busy, 0);
+                });
+                return;
+            }
+
+            Post(() => Apply(name, result));
+        });
+    }
+
+    private void Apply(string name, CoreResult<DnsAnswer> result)
+    {
+        try
+        {
+            if (!result.Ok)
+            {
+                Status = result.Error!;
+                return;
+            }
+
+            var trimmed = name.Trim();
+            Name = trimmed;
+            Rows = result.Value!.Records.Select(record => new DnsRow(
+                Display(record.Type),
+                record.Name,
+                record.Ttl.ToString(CultureInfo.InvariantCulture),
+                record.Data)).ToList();
+            _store.Current.LastDnsName = trimmed;
+            Status = Rows.Count switch
+            {
+                0 => "No records.",
+                1 => "1 record.",
+                _ => $"{Rows.Count} records."
+            };
+            if (!_store.Save())
+                Status = "Settings could not be saved.";
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _busy, 0);
+        }
+    }
+
+    private static void Post(Action action)
+    {
+        var dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher is null || dispatcher.CheckAccess())
+            action();
+        else
+            dispatcher.Invoke(action);
     }
 
     private static string Display(DnsRecordType type) => type switch
