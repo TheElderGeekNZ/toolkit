@@ -27,6 +27,10 @@ public sealed class SettingsDocument
     public int IndentSize { get; set; } = 2;
     public string LastCidr { get; set; } = "";
     public string LastTimestamp { get; set; } = "";
+    public string LastRegexPattern { get; set; } = "";
+    public bool RegexIgnoreCase { get; set; }
+    public bool RegexMultiline { get; set; }
+    public bool RegexSingleline { get; set; }
     public List<HistoryEntry> History { get; set; } = new();
 
     public string ToJson() => JsonSerializer.Serialize(this, Options);
@@ -44,6 +48,7 @@ public sealed class SettingsDocument
             document.IndentSize = document.IndentSize is 2 or 4 ? document.IndentSize : 2;
             document.LastCidr ??= "";
             document.LastTimestamp ??= "";
+            document.LastRegexPattern ??= "";
             document.History ??= new List<HistoryEntry>();
             document.History.RemoveAll(entry => entry is null);
             foreach (var entry in document.History)

@@ -116,4 +116,28 @@ public class SettingsDocumentTests
         Assert.True(missing.Ok);
         Assert.Equal("", missing.Value!.LastTimestamp);
     }
+
+    [Fact]
+    public void Regex_settings_round_trip_and_null_pattern_loads_empty()
+    {
+        var document = new SettingsDocument
+        {
+            LastRegexPattern = @"(\w+)",
+            RegexIgnoreCase = true,
+            RegexMultiline = true,
+            RegexSingleline = false
+        };
+
+        var loaded = SettingsDocument.FromJson(document.ToJson());
+        var missing = SettingsDocument.FromJson("""{"lastRegexPattern":null}""");
+
+        Assert.True(loaded.Ok);
+        Assert.Equal(@"(\w+)", loaded.Value!.LastRegexPattern);
+        Assert.True(loaded.Value.RegexIgnoreCase);
+        Assert.True(loaded.Value.RegexMultiline);
+        Assert.False(loaded.Value.RegexSingleline);
+        Assert.True(missing.Ok);
+        Assert.Equal("", missing.Value!.LastRegexPattern);
+        Assert.False(missing.Value.RegexIgnoreCase);
+    }
 }
