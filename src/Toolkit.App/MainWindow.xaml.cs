@@ -1,6 +1,7 @@
 ﻿using System.Windows;
 using System.Windows.Controls;
 using Toolkit.App.Shell;
+using Toolkit.App.Tools.Dns;
 using Toolkit.App.Tools.Environment;
 using Toolkit.App.Tools.Formatter;
 using Toolkit.App.Tools.Hash;
@@ -26,7 +27,8 @@ public partial class MainWindow : Window
             new SubnetToolModule(),
             new TimestampToolModule(),
             new RegexToolModule(),
-            new EnvironmentToolModule()
+            new EnvironmentToolModule(),
+            new DnsToolModule()
         ];
         InitializeComponent();
         ToolList.ItemsSource = _modules;

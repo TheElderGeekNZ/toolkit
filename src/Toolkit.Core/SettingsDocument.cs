@@ -31,6 +31,7 @@ public sealed class SettingsDocument
     public bool RegexIgnoreCase { get; set; }
     public bool RegexMultiline { get; set; }
     public bool RegexSingleline { get; set; }
+    public string LastDnsName { get; set; } = "";
     public List<HistoryEntry> History { get; set; } = new();
 
     public string ToJson() => JsonSerializer.Serialize(this, Options);
@@ -49,6 +50,7 @@ public sealed class SettingsDocument
             document.LastCidr ??= "";
             document.LastTimestamp ??= "";
             document.LastRegexPattern ??= "";
+            document.LastDnsName ??= "";
             document.History ??= new List<HistoryEntry>();
             document.History.RemoveAll(entry => entry is null);
             foreach (var entry in document.History)
