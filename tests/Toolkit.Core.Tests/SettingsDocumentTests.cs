@@ -154,4 +154,31 @@ public class SettingsDocumentTests
         Assert.True(missing.Ok);
         Assert.Equal("", missing.Value!.LastDnsName);
     }
+
+    [Fact]
+    public void Rename_settings_round_trip_and_nulls_load_empty()
+    {
+        var document = new SettingsDocument
+        {
+            LastRenameFolder = @"C:\photos",
+            LastRenamePrefix = "trip-",
+            LastRenameSuffix = "-final",
+            LastRenameNumber = "01"
+        };
+
+        var loaded = SettingsDocument.FromJson(document.ToJson());
+        var missing = SettingsDocument.FromJson(
+            """{"lastRenameFolder":null,"lastRenamePrefix":null,"lastRenameSuffix":null,"lastRenameNumber":null}""");
+
+        Assert.True(loaded.Ok);
+        Assert.Equal(@"C:\photos", loaded.Value!.LastRenameFolder);
+        Assert.Equal("trip-", loaded.Value.LastRenamePrefix);
+        Assert.Equal("-final", loaded.Value.LastRenameSuffix);
+        Assert.Equal("01", loaded.Value.LastRenameNumber);
+        Assert.True(missing.Ok);
+        Assert.Equal("", missing.Value!.LastRenameFolder);
+        Assert.Equal("", missing.Value.LastRenamePrefix);
+        Assert.Equal("", missing.Value.LastRenameSuffix);
+        Assert.Equal("", missing.Value.LastRenameNumber);
+    }
 }
