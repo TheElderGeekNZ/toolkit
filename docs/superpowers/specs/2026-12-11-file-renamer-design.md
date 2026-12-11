@@ -18,7 +18,7 @@ This is F002 from the backlog. The first version is a prefix, a suffix, and a st
 - The prefix and suffix are inserted as typed. They are not trimmed.
 - A blank starting number, or a number that is only spaces, adds no number. Any other number is digits only. The width is the number of digits typed, so `01` is followed by `02`. When the next value needs another digit, it grows, so `99` is followed by `100`.
 - The extension is the text after the last dot, including the dot. A name that starts with a dot and has no other dot, such as `.gitignore`, has no extension.
-- The new name is the prefix, then the number, then the original name without its extension, then the suffix, then the extension. `holiday.jpg` with prefix `trip-`, no suffix, and number `01` becomes `trip-01-holiday.jpg`.
+- The new name is the prefix, then the number, then the original name without its extension, then the suffix, then the extension. When a number is present, a hyphen is inserted between the number and the original name. A blank number adds no hyphen. `holiday.jpg` with prefix `trip-`, no suffix, and number `01` becomes `trip-01-holiday.jpg`.
 - Files are ordered by name, ignoring case. When that comparison ties, the ordinal name order decides.
 - Regex and subfolders stay out.
 
@@ -139,9 +139,9 @@ If `Apply` throws after the check, the status is the exception message and the p
 `tests/Toolkit.Core.Tests/FileRenamePlanTests.cs` covers the plan. `tests/Toolkit.Core.Tests/SettingsDocumentTests.cs` covers the four new settings. There is no app test project. `WindowsFolderRename` is not unit tested.
 
 - `holiday.jpg`, prefix `trip-`, an empty suffix, and number `01` becomes `trip-01-holiday.jpg`.
-- `b.txt` and `a.txt`, with an empty prefix and suffix and number `01`, are planned as `01a.txt` then `01b.txt`.
-- A blank number adds no number: prefix `pre-` turns `a.txt` into `pre-a.txt`. A number that is only spaces does the same.
-- Number `99` on `a.txt` and `b.txt`, with an empty prefix and suffix, produces `99a.txt` and `100b.txt`.
+- `b.txt` and `a.txt`, with an empty prefix and suffix and number `01`, are planned as `01-a.txt` then `02-b.txt`.
+- A blank number adds no number and no hyphen: prefix `pre-` turns `a.txt` into `pre-a.txt`. A number that is only spaces does the same.
+- Number `99` on `a.txt` and `b.txt`, with an empty prefix and suffix, produces `99-a.txt` and `100-b.txt`.
 - Number `2147483647` on those two files fails with `Enter a starting number.`
 - Prefix `x-` turns `.gitignore` into `x-.gitignore`.
 - Prefix `pre-` turns `archive.tar.gz` into `pre-archive.tar.gz`.
