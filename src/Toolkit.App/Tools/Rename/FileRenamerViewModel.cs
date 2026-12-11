@@ -30,6 +30,12 @@ public sealed class FileRenamerViewModel : ViewModelBase
     }
 
     public string Folder { get => _folder; set => Edit(ref _folder, value); }
+
+    public void ChooseFolder(string folder)
+    {
+        Set(ref _folder, folder, nameof(Folder));
+        ClearPreview();
+    }
     public string Prefix { get => _prefix; set => Edit(ref _prefix, value); }
     public string Suffix { get => _suffix; set => Edit(ref _suffix, value); }
     public string Number { get => _number; set => Edit(ref _number, value); }

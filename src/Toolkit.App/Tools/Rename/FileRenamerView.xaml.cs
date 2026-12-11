@@ -20,7 +20,7 @@ public partial class FileRenamerView : UserControl
         var dialog = new OpenFolderDialog();
         if (dialog.ShowDialog(Window.GetWindow(this)) != true)
             return;
-        _model.Folder = dialog.FolderName;
+        _model.ChooseFolder(dialog.FolderName);
     }
 
     private void Rename_Click(object sender, RoutedEventArgs e)
