@@ -8,6 +8,7 @@ using Toolkit.App.Tools.Hash;
 using Toolkit.App.Tools.Regex;
 using Toolkit.App.Tools.Subnet;
 using Toolkit.App.Tools.Rename;
+using Toolkit.App.Tools.Snippets;
 using Toolkit.App.Tools.Timestamp;
 
 namespace Toolkit.App;
@@ -30,7 +31,8 @@ public partial class MainWindow : Window
             new RegexToolModule(),
             new EnvironmentToolModule(),
             new DnsToolModule(),
-            new FileRenamerToolModule()
+            new FileRenamerToolModule(),
+            new TextExpanderToolModule()
         ];
         InitializeComponent();
         ToolList.ItemsSource = _modules;
