@@ -1,0 +1,32 @@
+<UserControl x:Class="Toolkit.App.Tools.Snippets.TextExpanderView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <DockPanel Margin="12">
+    <TextBlock DockPanel.Dock="Bottom" Margin="0,8,0,0" Text="{Binding Status}" />
+    <StackPanel DockPanel.Dock="Top">
+      <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+        <TextBlock Text="Lookup" VerticalAlignment="Center" />
+        <TextBox Width="180" Margin="8,0,8,0" Text="{Binding Lookup, UpdateSourceTrigger=PropertyChanged}">
+          <TextBox.InputBindings>
+            <KeyBinding Key="Enter" Command="{Binding CopyCommand}" />
+          </TextBox.InputBindings>
+        </TextBox>
+        <Button Content="Copy" Command="{Binding CopyCommand}" />
+      </StackPanel>
+      <TextBox MinHeight="72" Margin="0,0,0,8" IsReadOnly="True" AcceptsReturn="True"
+               TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+               Text="{Binding Shown, Mode=OneWay}" />
+      <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+        <TextBlock Text="Shortcut" VerticalAlignment="Center" />
+        <TextBox Width="180" Margin="8,0,8,0" Text="{Binding EditorShortcut, UpdateSourceTrigger=PropertyChanged}" />
+        <Button Content="Add" Command="{Binding AddCommand}" />
+        <Button Content="Save" Margin="8,0,0,0" Command="{Binding SaveCommand}" />
+        <Button Content="Delete" Margin="8,0,0,0" Click="Delete_Click" />
+      </StackPanel>
+      <TextBox MinHeight="72" Margin="0,0,0,8" AcceptsReturn="True" TextWrapping="Wrap"
+               VerticalScrollBarVisibility="Auto"
+               Text="{Binding EditorExpansion, UpdateSourceTrigger=PropertyChanged}" />
+    </StackPanel>
+    <ListBox ItemsSource="{Binding Shortcuts}" SelectedItem="{Binding SelectedShortcut}" />
+  </DockPanel>
+</UserControl>

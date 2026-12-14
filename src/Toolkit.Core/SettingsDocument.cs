@@ -36,6 +36,7 @@ public sealed class SettingsDocument
     public string LastRenamePrefix { get; set; } = "";
     public string LastRenameSuffix { get; set; } = "";
     public string LastRenameNumber { get; set; } = "";
+    public List<Snippet> Snippets { get; set; } = new();
     public List<HistoryEntry> History { get; set; } = new();
 
     public string ToJson() => JsonSerializer.Serialize(this, Options);
@@ -59,6 +60,13 @@ public sealed class SettingsDocument
             document.LastRenamePrefix ??= "";
             document.LastRenameSuffix ??= "";
             document.LastRenameNumber ??= "";
+            document.Snippets ??= new List<Snippet>();
+            document.Snippets.RemoveAll(snippet => snippet is null);
+            foreach (var snippet in document.Snippets)
+            {
+                snippet.Shortcut ??= "";
+                snippet.Expansion ??= "";
+            }
             document.History ??= new List<HistoryEntry>();
             document.History.RemoveAll(entry => entry is null);
             foreach (var entry in document.History)

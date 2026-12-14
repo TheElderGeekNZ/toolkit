@@ -181,4 +181,32 @@ public class SettingsDocumentTests
         Assert.Equal("", missing.Value.LastRenameSuffix);
         Assert.Equal("", missing.Value.LastRenameNumber);
     }
+
+    [Fact]
+    public void Snippets_round_trip_and_nulls_load_empty()
+    {
+        var document = new SettingsDocument
+        {
+            Snippets =
+            [
+                new Snippet { Shortcut = "sig", Expansion = "hello\nthere" },
+                new Snippet { Shortcut = "Sig", Expansion = "" }
+            ]
+        };
+
+        var loaded = SettingsDocument.FromJson(document.ToJson());
+        var missing = SettingsDocument.FromJson("""{"snippets":null}""");
+        var nullEntry = SettingsDocument.FromJson("""{"snippets":[null,{"shortcut":null,"expansion":null}]}""");
+
+        Assert.True(loaded.Ok);
+        Assert.Equal(["sig", "Sig"], loaded.Value!.Snippets.Select(snippet => snippet.Shortcut));
+        Assert.Equal("hello\nthere", loaded.Value.Snippets[0].Expansion);
+        Assert.Equal("", loaded.Value.Snippets[1].Expansion);
+        Assert.True(missing.Ok);
+        Assert.Empty(missing.Value!.Snippets);
+        Assert.True(nullEntry.Ok);
+        Assert.Single(nullEntry.Value!.Snippets);
+        Assert.Equal("", nullEntry.Value.Snippets[0].Shortcut);
+        Assert.Equal("", nullEntry.Value.Snippets[0].Expansion);
+    }
 }
