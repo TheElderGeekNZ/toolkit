@@ -237,4 +237,18 @@ public class SettingsDocumentTests
         Assert.Equal("", nullEntry.Value!.Notes[0].Title);
         Assert.Equal("", nullEntry.Value!.Notes[0].Body);
     }
+
+    [Fact]
+    public void Last_disk_folder_round_trips_and_null_loads_empty()
+    {
+        var document = new SettingsDocument { LastDiskFolder = @"C:\data" };
+
+        var loaded = SettingsDocument.FromJson(document.ToJson());
+        var missing = SettingsDocument.FromJson("""{"lastDiskFolder":null}""");
+
+        Assert.True(loaded.Ok);
+        Assert.Equal(@"C:\data", loaded.Value!.LastDiskFolder);
+        Assert.True(missing.Ok);
+        Assert.Equal("", missing.Value!.LastDiskFolder);
+    }
 }
