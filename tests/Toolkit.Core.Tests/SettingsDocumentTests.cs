@@ -209,4 +209,32 @@ public class SettingsDocumentTests
         Assert.Equal("", nullEntry.Value.Snippets[0].Shortcut);
         Assert.Equal("", nullEntry.Value.Snippets[0].Expansion);
     }
+
+    [Fact]
+    public void Notes_round_trip_and_nulls_load_empty()
+    {
+        var document = new SettingsDocument
+        {
+            Notes =
+            [
+                new Note { Title = "Work", Body = "hello\nthere" },
+                new Note { Title = "work", Body = "" }
+            ]
+        };
+
+        var loaded = SettingsDocument.FromJson(document.ToJson());
+        var missing = SettingsDocument.FromJson("""{"notes":null}""");
+        var nullEntry = SettingsDocument.FromJson("""{"notes":[null,{"title":null,"body":null}]}""");
+
+        Assert.True(loaded.Ok);
+        Assert.Equal(["Work", "work"], loaded.Value!.Notes.Select(note => note.Title));
+        Assert.Equal("hello\nthere", loaded.Value!.Notes[0].Body);
+        Assert.Equal("", loaded.Value!.Notes[1].Body);
+        Assert.True(missing.Ok);
+        Assert.Empty(missing.Value!.Notes);
+        Assert.True(nullEntry.Ok);
+        Assert.Single(nullEntry.Value!.Notes);
+        Assert.Equal("", nullEntry.Value!.Notes[0].Title);
+        Assert.Equal("", nullEntry.Value!.Notes[0].Body);
+    }
 }
