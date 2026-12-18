@@ -37,6 +37,7 @@ public sealed class SettingsDocument
     public string LastRenameSuffix { get; set; } = "";
     public string LastRenameNumber { get; set; } = "";
     public string LastDiskFolder { get; set; } = "";
+    public string LastHttpUrl { get; set; } = "";
     public List<Snippet> Snippets { get; set; } = new();
     public List<Note> Notes { get; set; } = new();
     public List<HistoryEntry> History { get; set; } = new();
@@ -63,6 +64,7 @@ public sealed class SettingsDocument
             document.LastRenameSuffix ??= "";
             document.LastRenameNumber ??= "";
             document.LastDiskFolder ??= "";
+            document.LastHttpUrl ??= "";
             document.Snippets ??= new List<Snippet>();
             document.Snippets.RemoveAll(snippet => snippet is null);
             foreach (var snippet in document.Snippets)
