@@ -11,6 +11,7 @@ using Toolkit.App.Tools.Rename;
 using Toolkit.App.Tools.Snippets;
 using Toolkit.App.Tools.Notes;
 using Toolkit.App.Tools.Disk;
+using Toolkit.App.Tools.Http;
 using Toolkit.App.Tools.Timestamp;
 
 namespace Toolkit.App;
@@ -36,7 +37,8 @@ public partial class MainWindow : Window
             new FileRenamerToolModule(),
             new TextExpanderToolModule(),
             new QuickNotesToolModule(),
-            new DiskAnalyzerToolModule()
+            new DiskAnalyzerToolModule(),
+            new HttpClientToolModule()
         ];
         InitializeComponent();
         ToolList.ItemsSource = _modules;
