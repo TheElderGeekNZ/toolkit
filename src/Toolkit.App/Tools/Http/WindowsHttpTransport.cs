@@ -39,9 +39,13 @@ public sealed class WindowsHttpTransport : IHttpTransport
         {
             return CoreResult<HttpResponseSnapshot>.Fail("The certificate could not be verified.");
         }
-        catch (AuthenticationException)
+        catch (AuthenticationException ex) when (IsCertificateMessage(ex.Message))
         {
             return CoreResult<HttpResponseSnapshot>.Fail("The certificate could not be verified.");
+        }
+        catch (AuthenticationException)
+        {
+            return CoreResult<HttpResponseSnapshot>.Fail("The request could not be completed.");
         }
         catch (HttpRequestException)
         {
@@ -62,10 +66,17 @@ public sealed class WindowsHttpTransport : IHttpTransport
         _ => HttpMethod.Get
     };
 
-    private static bool IsCertificateFailure(HttpRequestException ex) =>
-        ex.InnerException is AuthenticationException
-        || ex.InnerException is HttpIOException
-        || ex.Message.Contains("certificate", StringComparison.OrdinalIgnoreCase)
-        || ex.Message.Contains("SSL", StringComparison.OrdinalIgnoreCase)
-        || ex.Message.Contains("TLS", StringComparison.OrdinalIgnoreCase);
+    private static bool IsCertificateFailure(Exception ex)
+    {
+        for (Exception? current = ex; current is not null; current = current.InnerException)
+        {
+            if (current is AuthenticationException auth && IsCertificateMessage(auth.Message))
+                return true;
+        }
+
+        return false;
+    }
+
+    private static bool IsCertificateMessage(string message) =>
+        message.Contains("certificate", StringComparison.OrdinalIgnoreCase);
 }
