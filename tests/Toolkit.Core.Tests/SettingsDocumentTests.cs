@@ -251,4 +251,18 @@ public class SettingsDocumentTests
         Assert.True(missing.Ok);
         Assert.Equal("", missing.Value!.LastDiskFolder);
     }
+
+    [Fact]
+    public void Last_http_url_round_trips_and_null_loads_empty()
+    {
+        var document = new SettingsDocument { LastHttpUrl = "https://example.com" };
+
+        var loaded = SettingsDocument.FromJson(document.ToJson());
+        var missing = SettingsDocument.FromJson("""{"lastHttpUrl":null}""");
+
+        Assert.True(loaded.Ok);
+        Assert.Equal("https://example.com", loaded.Value!.LastHttpUrl);
+        Assert.True(missing.Ok);
+        Assert.Equal("", missing.Value!.LastHttpUrl);
+    }
 }
