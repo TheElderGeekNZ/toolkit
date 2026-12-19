@@ -1,0 +1,70 @@
+using System.Net;
+using System.Net.Sockets;
+using Toolkit.Core;
+
+namespace Toolkit.App.Tools.Scan;
+
+public sealed class WindowsPortProbe : IPortProbe
+{
+    public CoreResult<bool> Probe(string host, int port, int timeoutMilliseconds)
+    {
+        IPAddress? address;
+        try
+        {
+            if (IPAddress.TryParse(host, out var parsed) && parsed.AddressFamily == AddressFamily.InterNetwork)
+            {
+                address = parsed;
+            }
+            else
+            {
+                address = System.Net.Dns.GetHostAddresses(host)
+                    .FirstOrDefault(candidate => candidate.AddressFamily == AddressFamily.InterNetwork);
+            }
+        }
+        catch (SocketException)
+        {
+            return CoreResult<bool>.Fail("The host could not be reached.");
+        }
+        catch (ArgumentException)
+        {
+            return CoreResult<bool>.Fail("The host could not be reached.");
+        }
+
+        if (address is null)
+            return CoreResult<bool>.Fail("The host could not be reached.");
+
+        try
+        {
+            using var client = new TcpClient(AddressFamily.InterNetwork);
+            var connect = client.ConnectAsync(address, port);
+            if (!connect.Wait(timeoutMilliseconds))
+            {
+                client.Close();
+                return CoreResult<bool>.Success(false);
+            }
+
+            connect.GetAwaiter().GetResult();
+            return CoreResult<bool>.Success(client.Connected);
+        }
+        catch (AggregateException ex) when (ex.InnerException is SocketException socket)
+        {
+            return MapSocket(socket);
+        }
+        catch (SocketException ex)
+        {
+            return MapSocket(ex);
+        }
+        catch (ObjectDisposedException)
+        {
+            return CoreResult<bool>.Success(false);
+        }
+    }
+
+    private static CoreResult<bool> MapSocket(SocketException ex) => ex.SocketErrorCode switch
+    {
+        SocketError.ConnectionRefused => CoreResult<bool>.Success(false),
+        SocketError.TimedOut => CoreResult<bool>.Success(false),
+        SocketError.ConnectionReset => CoreResult<bool>.Success(false),
+        _ => CoreResult<bool>.Fail("The host could not be reached.")
+    };
+}

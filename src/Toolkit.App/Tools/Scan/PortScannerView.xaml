@@ -1,0 +1,27 @@
+<UserControl x:Class="Toolkit.App.Tools.Scan.PortScannerView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <DockPanel Margin="12">
+    <TextBlock DockPanel.Dock="Bottom" Margin="0,8,0,0" Text="{Binding Status}" />
+    <StackPanel DockPanel.Dock="Top">
+      <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+        <TextBlock Text="Host" VerticalAlignment="Center" />
+        <TextBox Width="360" Margin="8,0,8,0" Text="{Binding Host, UpdateSourceTrigger=PropertyChanged}">
+          <TextBox.InputBindings>
+            <KeyBinding Key="Enter" Command="{Binding ScanCommand}" />
+          </TextBox.InputBindings>
+        </TextBox>
+        <Button Content="Scan" Command="{Binding ScanCommand}" />
+      </StackPanel>
+      <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+        <TextBlock Text="Start" VerticalAlignment="Center" />
+        <TextBox Width="80" Margin="8,0,0,0" Text="{Binding StartPort, UpdateSourceTrigger=PropertyChanged}" />
+      </StackPanel>
+      <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+        <TextBlock Text="End" VerticalAlignment="Center" />
+        <TextBox Width="80" Margin="8,0,0,0" Text="{Binding EndPort, UpdateSourceTrigger=PropertyChanged}" />
+      </StackPanel>
+    </StackPanel>
+    <ListBox ItemsSource="{Binding Ports}" />
+  </DockPanel>
+</UserControl>
