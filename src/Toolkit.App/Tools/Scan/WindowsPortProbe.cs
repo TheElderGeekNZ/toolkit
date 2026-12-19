@@ -40,6 +40,7 @@ public sealed class WindowsPortProbe : IPortProbe
             if (!connect.Wait(timeoutMilliseconds))
             {
                 client.Close();
+                Observe(connect);
                 return CoreResult<bool>.Success(false);
             }
 
@@ -58,14 +59,30 @@ public sealed class WindowsPortProbe : IPortProbe
         {
             return CoreResult<bool>.Success(false);
         }
+        catch (Exception)
+        {
+            return CoreResult<bool>.Fail("The host could not be reached.");
+        }
+    }
+
+    private static void Observe(Task connect)
+    {
+        _ = connect.ContinueWith(
+            task => _ = task.Exception,
+            CancellationToken.None,
+            TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
     }
 
     private static CoreResult<bool> MapSocket(SocketException ex) => ex.SocketErrorCode switch
     {
+        SocketError.HostDown => CoreResult<bool>.Fail("The host could not be reached."),
         SocketError.HostUnreachable => CoreResult<bool>.Fail("The host could not be reached."),
         SocketError.NetworkUnreachable => CoreResult<bool>.Fail("The host could not be reached."),
         SocketError.HostNotFound => CoreResult<bool>.Fail("The host could not be reached."),
         SocketError.NetworkDown => CoreResult<bool>.Fail("The host could not be reached."),
+        SocketError.NetworkReset => CoreResult<bool>.Fail("The host could not be reached."),
+        SocketError.SystemNotReady => CoreResult<bool>.Fail("The host could not be reached."),
         SocketError.TryAgain => CoreResult<bool>.Fail("The host could not be reached."),
         _ => CoreResult<bool>.Success(false)
     };
