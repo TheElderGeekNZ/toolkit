@@ -265,4 +265,18 @@ public class SettingsDocumentTests
         Assert.True(missing.Ok);
         Assert.Equal("", missing.Value!.LastHttpUrl);
     }
+
+    [Fact]
+    public void Last_scan_host_round_trips_and_null_loads_empty()
+    {
+        var document = new SettingsDocument { LastScanHost = "127.0.0.1" };
+
+        var loaded = SettingsDocument.FromJson(document.ToJson());
+        var missing = SettingsDocument.FromJson("""{"lastScanHost":null}""");
+
+        Assert.True(loaded.Ok);
+        Assert.Equal("127.0.0.1", loaded.Value!.LastScanHost);
+        Assert.True(missing.Ok);
+        Assert.Equal("", missing.Value!.LastScanHost);
+    }
 }
