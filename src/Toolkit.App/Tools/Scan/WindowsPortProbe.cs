@@ -62,9 +62,11 @@ public sealed class WindowsPortProbe : IPortProbe
 
     private static CoreResult<bool> MapSocket(SocketException ex) => ex.SocketErrorCode switch
     {
-        SocketError.ConnectionRefused => CoreResult<bool>.Success(false),
-        SocketError.TimedOut => CoreResult<bool>.Success(false),
-        SocketError.ConnectionReset => CoreResult<bool>.Success(false),
-        _ => CoreResult<bool>.Fail("The host could not be reached.")
+        SocketError.HostUnreachable => CoreResult<bool>.Fail("The host could not be reached."),
+        SocketError.NetworkUnreachable => CoreResult<bool>.Fail("The host could not be reached."),
+        SocketError.HostNotFound => CoreResult<bool>.Fail("The host could not be reached."),
+        SocketError.NetworkDown => CoreResult<bool>.Fail("The host could not be reached."),
+        SocketError.TryAgain => CoreResult<bool>.Fail("The host could not be reached."),
+        _ => CoreResult<bool>.Success(false)
     };
 }
