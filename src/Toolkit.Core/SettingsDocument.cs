@@ -40,6 +40,7 @@ public sealed class SettingsDocument
     public string LastHttpUrl { get; set; } = "";
     public string LastScanHost { get; set; } = "";
     public string LastPingHost { get; set; } = "";
+    public string LastProcessFilter { get; set; } = "";
     public List<Snippet> Snippets { get; set; } = new();
     public List<Note> Notes { get; set; } = new();
     public List<HistoryEntry> History { get; set; } = new();
@@ -69,6 +70,7 @@ public sealed class SettingsDocument
             document.LastHttpUrl ??= "";
             document.LastScanHost ??= "";
             document.LastPingHost ??= "";
+            document.LastProcessFilter ??= "";
             document.Snippets ??= new List<Snippet>();
             document.Snippets.RemoveAll(snippet => snippet is null);
             foreach (var snippet in document.Snippets)
