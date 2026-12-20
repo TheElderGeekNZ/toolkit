@@ -15,6 +15,7 @@ public sealed class ProcessViewModel : ViewModelBase
     private ProcessRow? _selectedRow;
     private string _filter;
     private int _busy;
+    private bool _listFailed;
 
     public ProcessViewModel(SettingsDocument settings, ISettingsStore store, IProcessSource source)
     {
@@ -166,10 +167,12 @@ public sealed class ProcessViewModel : ViewModelBase
                 _all = [];
                 Rows = [];
                 SelectedRow = null;
+                _listFailed = true;
                 Status = result.Error!;
                 return;
             }
 
+            _listFailed = false;
             _all = result.Value!;
             ShowFiltered();
             if (endedStatus is not null)
@@ -187,6 +190,12 @@ public sealed class ProcessViewModel : ViewModelBase
         var visible = ProcessService.Filter(_all, Filter);
         Rows = visible.Select(ToRow).ToList();
         SelectedRow = null;
+        if (_listFailed)
+        {
+            Status = "The process list could not be read.";
+            return;
+        }
+
         Status = $"{visible.Count.ToString(CultureInfo.InvariantCulture)} processes.";
     }
 
