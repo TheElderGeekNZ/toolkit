@@ -13,6 +13,7 @@ using Toolkit.App.Tools.Notes;
 using Toolkit.App.Tools.Disk;
 using Toolkit.App.Tools.Http;
 using Toolkit.App.Tools.Scan;
+using Toolkit.App.Tools.Ping;
 using Toolkit.App.Tools.Timestamp;
 
 namespace Toolkit.App;
@@ -40,7 +41,8 @@ public partial class MainWindow : Window
             new QuickNotesToolModule(),
             new DiskAnalyzerToolModule(),
             new HttpClientToolModule(),
-            new PortScannerToolModule()
+            new PortScannerToolModule(),
+            new PingToolModule()
         ];
         InitializeComponent();
         ToolList.ItemsSource = _modules;
