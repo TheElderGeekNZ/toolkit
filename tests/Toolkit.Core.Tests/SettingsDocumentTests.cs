@@ -279,4 +279,18 @@ public class SettingsDocumentTests
         Assert.True(missing.Ok);
         Assert.Equal("", missing.Value!.LastScanHost);
     }
+
+    [Fact]
+    public void Last_ping_host_round_trips_and_null_loads_empty()
+    {
+        var document = new SettingsDocument { LastPingHost = "127.0.0.1" };
+
+        var loaded = SettingsDocument.FromJson(document.ToJson());
+        var missing = SettingsDocument.FromJson("""{"lastPingHost":null}""");
+
+        Assert.True(loaded.Ok);
+        Assert.Equal("127.0.0.1", loaded.Value!.LastPingHost);
+        Assert.True(missing.Ok);
+        Assert.Equal("", missing.Value!.LastPingHost);
+    }
 }
