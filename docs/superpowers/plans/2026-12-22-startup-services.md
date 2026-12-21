@@ -226,6 +226,11 @@ public class StartupServiceTests
             Start("Toolkit Helper", "User Run"),
             Start("notepad", "User Run")
         ], "").Count);
+        Assert.Equal(2, StartupService.FilterServices(
+        [
+            Service("Toolkit Service", "ToolkitSvc", "Manual"),
+            Service("notepad", "NoteSvc", "Manual")
+        ], "").Count);
     }
 
     [Fact]
@@ -437,17 +442,21 @@ public static class StartupService
 }
 ```
 
-In `SettingsDocument`, add:
+In `SettingsDocument`, add the property after `LastProcessFilter`:
 
 ```csharp
+public string LastProcessFilter { get; set; } = "";
 public string LastStartupFilter { get; set; } = "";
 ```
 
-In `FromJson`, add:
+In `FromJson`, add the null default after the `LastProcessFilter` line:
 
 ```csharp
+document.LastProcessFilter ??= "";
 document.LastStartupFilter ??= "";
 ```
+
+CamelCase serialization already writes the JSON name `lastStartupFilter`.
 
 - [ ] **Step 4: Run tests to verify they pass**
 
@@ -568,7 +577,7 @@ public sealed class WindowsStartupSource : IStartupSource
         entry.Place switch
         {
             "User Run" => (Registry.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"),
-            "Machine Run" when entry.Command.Length >= 0 && IsWow(entry) => (Registry.LocalMachine, @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run32"),
+            "Machine Run" when IsWow(entry) => (Registry.LocalMachine, @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run32"),
             "Machine Run" => (Registry.LocalMachine, @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"),
             "User Startup" => (Registry.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder"),
             "Machine Startup" => (Registry.LocalMachine, @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder"),
@@ -586,16 +595,23 @@ public sealed class WindowsStartupSource : IStartupSource
 
     private static bool IsWow(StartupEntry entry)
     {
-        using var key = Registry.LocalMachine.OpenSubKey(@"Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run");
-        return key?.GetValue(entry.Name) is not null
-            && Registry.LocalMachine.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run")?.GetValue(entry.Name) is null;
+        using var wow = Registry.LocalMachine.OpenSubKey(@"Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run");
+        using var native = Registry.LocalMachine.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run");
+        var wowCommand = wow?.GetValue(entry.Name)?.ToString();
+        var nativeCommand = native?.GetValue(entry.Name)?.ToString();
+        if (wowCommand is null)
+            return false;
+        if (nativeCommand is null)
+            return true;
+        return string.Equals(wowCommand, entry.Command, StringComparison.Ordinal)
+            && !string.Equals(nativeCommand, entry.Command, StringComparison.Ordinal);
     }
 }
 ```
 
 A missing Run key or Startup folder is an empty list for that place. Any other read failure fails the whole startup list. `SetEnabled` returns the exception message. Do not delete the Run value or the shortcut.
 
-If the same machine Run name exists in both the 64-bit and 32-bit keys, keep both rows. `SetEnabled` for a Machine Run row writes `Run32` only when that name exists in the 32-bit key and not in the 64-bit key. Otherwise it writes `Run`.
+If the same machine Run name exists in both the 64-bit and 32-bit keys, keep both rows. `SetEnabled` for a Machine Run row writes `Run32` when that name exists only in the 32-bit key, or when both keys have the name and only the 32-bit command equals `entry.Command`. Otherwise it writes `Run`. When both keys have the same name and the same command, the write goes to `Run`.
 
 - [ ] **Step 2: Implement WindowsServiceSource**
 
@@ -672,19 +688,402 @@ Skip a service key that disappears while it is being read. Include a service onl
 
 - [ ] **Step 3: Implement the view model and view**
 
-`StartupViewModel` restores `LastStartupFilter`, then loads both lists. Keep the last successful unfiltered lists. A filter change filters those lists and does not call Windows.
+Create `src/Toolkit.App/Tools/Startup/StartupViewModel.cs`:
 
-Use one busy flag for Refresh, Enable, and Disable. Refresh clears `Status`, then loads both sources on a background thread. Opening the tool uses that same load path.
+```csharp
+using System.Globalization;
+using System.Windows;
+using System.Windows.Input;
+using Toolkit.App.Shell;
+using Toolkit.Core;
 
-Enable or Disable with no selected row in that list sets `Select an item.` and does not ask. If the selected item is already in that state, set `Already enabled.` or `Already disabled.` and do not ask. Otherwise ask `Enable this item?` or `Disable this item?` with title `Startup and Services`. No leaves the lists, the selection, and the status unchanged. Yes runs the matching `StartupService` call on a background thread. A successful change reloads both lists, keeps the filter, and sets `Enabled.` or `Disabled.`
+namespace Toolkit.App.Tools.Startup;
 
-Startup row text: `{Name}  {Place}  {Command}  {Enabled|Disabled}`.
-Service row text: `{DisplayName}  {ServiceName}  {StartType}  {Enabled|Disabled}`.
-Success status: `{n} startup items, {m} services.` for the visible rows.
+public sealed record StartupRow(StartupEntry Entry, string Text)
+{
+    public override string ToString() => Text;
+}
 
-A failed list clears that list. The other list still loads when its source succeeds. One failure shows that read error. Both failures show `The startup list could not be read. The service list could not be read.` A failed change keeps the lists and shows the error. A successful load or filter change saves `LastStartupFilter`. A save failure sets `Settings could not be saved.`
+public sealed record ServiceRow(ServiceEntry Entry, string Text)
+{
+    public override string ToString() => Text;
+}
 
-Post background results with the same dispatcher pattern as `ProcessViewModel`. Enter in the filter box does not enable or disable an item.
+public sealed class StartupViewModel : ViewModelBase
+{
+    private readonly ISettingsStore _store;
+    private readonly IStartupSource _startup;
+    private readonly IServiceSource _services;
+    private IReadOnlyList<StartupEntry> _startupAll = [];
+    private IReadOnlyList<ServiceEntry> _serviceAll = [];
+    private IReadOnlyList<StartupRow> _startupRows = [];
+    private IReadOnlyList<ServiceRow> _serviceRows = [];
+    private StartupRow? _selectedStartup;
+    private ServiceRow? _selectedService;
+    private string _filter;
+    private int _busy;
+    private bool _startupFailed;
+    private bool _serviceFailed;
+
+    public StartupViewModel(
+        SettingsDocument settings,
+        ISettingsStore store,
+        IStartupSource startup,
+        IServiceSource services)
+    {
+        _store = store;
+        _startup = startup;
+        _services = services;
+        _filter = settings.LastStartupFilter;
+        RefreshCommand = new RelayCommand(Refresh, OnError);
+        Refresh();
+    }
+
+    public string Filter
+    {
+        get => _filter;
+        set
+        {
+            if (!Set(ref _filter, value))
+                return;
+            ShowFiltered();
+            RememberFilter();
+        }
+    }
+
+    public IReadOnlyList<StartupRow> StartupRows { get => _startupRows; private set => Set(ref _startupRows, value); }
+    public IReadOnlyList<ServiceRow> ServiceRows { get => _serviceRows; private set => Set(ref _serviceRows, value); }
+    public StartupRow? SelectedStartup { get => _selectedStartup; set => Set(ref _selectedStartup, value); }
+    public ServiceRow? SelectedService { get => _selectedService; set => Set(ref _selectedService, value); }
+    public ICommand RefreshCommand { get; }
+
+    public void EnableStartup() => ChangeStartup(enable: true);
+    public void DisableStartup() => ChangeStartup(enable: false);
+    public void EnableService() => ChangeService(enable: true);
+    public void DisableService() => ChangeService(enable: false);
+
+    private void Refresh()
+    {
+        if (Interlocked.CompareExchange(ref _busy, 1, 0) != 0)
+            return;
+
+        Status = "";
+        LoadBoth(doneStatus: null);
+    }
+
+    private void ChangeStartup(bool enable)
+    {
+        var selected = SelectedStartup;
+        if (selected is null)
+        {
+            Status = "Select an item.";
+            return;
+        }
+
+        if (enable && selected.Entry.Enabled)
+        {
+            Status = "Already enabled.";
+            return;
+        }
+
+        if (!enable && !selected.Entry.Enabled)
+        {
+            Status = "Already disabled.";
+            return;
+        }
+
+        if (!Confirm(enable))
+            return;
+
+        var entry = selected.Entry;
+        Task.Run(() =>
+        {
+            CoreResult<bool> changed;
+            try
+            {
+                changed = enable
+                    ? StartupService.EnableStartup(_startup, entry)
+                    : StartupService.DisableStartup(_startup, entry);
+            }
+            catch (Exception ex)
+            {
+                Post(() =>
+                {
+                    Status = ex.Message;
+                    Interlocked.Exchange(ref _busy, 0);
+                });
+                return;
+            }
+
+            if (!changed.Ok)
+            {
+                Post(() =>
+                {
+                    try
+                    {
+                        Status = changed.Error!;
+                    }
+                    finally
+                    {
+                        Interlocked.Exchange(ref _busy, 0);
+                    }
+                });
+                return;
+            }
+
+            LoadBoth(enable ? "Enabled." : "Disabled.");
+        });
+    }
+
+    private void ChangeService(bool enable)
+    {
+        var selected = SelectedService;
+        if (selected is null)
+        {
+            Status = "Select an item.";
+            return;
+        }
+
+        if (enable && selected.Entry.Enabled)
+        {
+            Status = "Already enabled.";
+            return;
+        }
+
+        if (!enable && !selected.Entry.Enabled)
+        {
+            Status = "Already disabled.";
+            return;
+        }
+
+        if (!Confirm(enable))
+            return;
+
+        var entry = selected.Entry;
+        Task.Run(() =>
+        {
+            CoreResult<bool> changed;
+            try
+            {
+                changed = enable
+                    ? StartupService.EnableService(_services, entry)
+                    : StartupService.DisableService(_services, entry);
+            }
+            catch (Exception ex)
+            {
+                Post(() =>
+                {
+                    Status = ex.Message;
+                    Interlocked.Exchange(ref _busy, 0);
+                });
+                return;
+            }
+
+            if (!changed.Ok)
+            {
+                Post(() =>
+                {
+                    try
+                    {
+                        Status = changed.Error!;
+                    }
+                    finally
+                    {
+                        Interlocked.Exchange(ref _busy, 0);
+                    }
+                });
+                return;
+            }
+
+            LoadBoth(enable ? "Enabled." : "Disabled.");
+        });
+    }
+
+    private bool Confirm(bool enable)
+    {
+        if (Interlocked.CompareExchange(ref _busy, 1, 0) != 0)
+            return false;
+
+        MessageBoxResult answer;
+        try
+        {
+            answer = MessageBox.Show(
+                enable ? "Enable this item?" : "Disable this item?",
+                "Startup and Services",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question);
+        }
+        catch
+        {
+            Interlocked.Exchange(ref _busy, 0);
+            throw;
+        }
+
+        if (answer != MessageBoxResult.Yes)
+        {
+            Interlocked.Exchange(ref _busy, 0);
+            return false;
+        }
+
+        return true;
+    }
+
+    private void LoadBoth(string? doneStatus)
+    {
+        Task.Run(() =>
+        {
+            CoreResult<IReadOnlyList<StartupEntry>> startupResult;
+            CoreResult<IReadOnlyList<ServiceEntry>> serviceResult;
+            try
+            {
+                startupResult = StartupService.ListStartup(_startup);
+                serviceResult = StartupService.ListServices(_services);
+            }
+            catch (Exception ex)
+            {
+                Post(() =>
+                {
+                    Status = ex.Message;
+                    Interlocked.Exchange(ref _busy, 0);
+                });
+                return;
+            }
+
+            Post(() => ApplyLists(startupResult, serviceResult, doneStatus));
+        });
+    }
+
+    private void ApplyLists(
+        CoreResult<IReadOnlyList<StartupEntry>> startupResult,
+        CoreResult<IReadOnlyList<ServiceEntry>> serviceResult,
+        string? doneStatus)
+    {
+        try
+        {
+            _startupFailed = !startupResult.Ok;
+            _serviceFailed = !serviceResult.Ok;
+            _startupAll = startupResult.Ok ? startupResult.Value! : [];
+            _serviceAll = serviceResult.Ok ? serviceResult.Value! : [];
+            ShowFiltered();
+            if (!_startupFailed && !_serviceFailed)
+            {
+                if (doneStatus is not null)
+                    Status = doneStatus;
+                RememberFilter();
+            }
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _busy, 0);
+        }
+    }
+
+    private void ShowFiltered()
+    {
+        var startup = StartupService.FilterStartup(_startupAll, Filter);
+        var services = StartupService.FilterServices(_serviceAll, Filter);
+        StartupRows = startup.Select(ToStartupRow).ToList();
+        ServiceRows = services.Select(ToServiceRow).ToList();
+        SelectedStartup = null;
+        SelectedService = null;
+        if (_startupFailed && _serviceFailed)
+        {
+            Status = "The startup list could not be read. The service list could not be read.";
+            return;
+        }
+
+        if (_startupFailed)
+        {
+            Status = "The startup list could not be read.";
+            return;
+        }
+
+        if (_serviceFailed)
+        {
+            Status = "The service list could not be read.";
+            return;
+        }
+
+        Status = $"{startup.Count.ToString(CultureInfo.InvariantCulture)} startup items, {services.Count.ToString(CultureInfo.InvariantCulture)} services.";
+    }
+
+    private void RememberFilter()
+    {
+        _store.Current.LastStartupFilter = Filter;
+        if (!_store.Save())
+            Status = "Settings could not be saved.";
+    }
+
+    private static StartupRow ToStartupRow(StartupEntry entry)
+    {
+        var state = entry.Enabled ? "Enabled" : "Disabled";
+        return new StartupRow(entry, $"{entry.Name}  {entry.Place}  {entry.Command}  {state}");
+    }
+
+    private static ServiceRow ToServiceRow(ServiceEntry entry)
+    {
+        var state = entry.Enabled ? "Enabled" : "Disabled";
+        return new ServiceRow(entry, $"{entry.DisplayName}  {entry.ServiceName}  {entry.StartType}  {state}");
+    }
+
+    private static void Post(Action action)
+    {
+        var dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher is null || dispatcher.CheckAccess())
+            action();
+        else
+            dispatcher.Invoke(action);
+    }
+
+    private void OnError(Exception ex) => Status = ex.Message;
+}
+```
+
+A filter change filters the last lists and does not call Windows. When either list failed, `ShowFiltered` keeps that read error on the status line. A failed change returns before `LoadBoth`, so the current lists stay. `RememberFilter` runs only when both lists succeed, and again when the filter changes. A save failure replaces the status with `Settings could not be saved.`
+
+Create `src/Toolkit.App/Tools/Startup/StartupView.xaml.cs`:
+
+```csharp
+using System.Windows;
+using System.Windows.Controls;
+
+namespace Toolkit.App.Tools.Startup;
+
+public partial class StartupView : UserControl
+{
+    public StartupView(StartupViewModel model)
+    {
+        InitializeComponent();
+        DataContext = model;
+    }
+
+    private StartupViewModel Model => (StartupViewModel)DataContext;
+
+    private void EnableStartup_Click(object sender, RoutedEventArgs e) => Model.EnableStartup();
+    private void DisableStartup_Click(object sender, RoutedEventArgs e) => Model.DisableStartup();
+    private void EnableService_Click(object sender, RoutedEventArgs e) => Model.EnableService();
+    private void DisableService_Click(object sender, RoutedEventArgs e) => Model.DisableService();
+}
+```
+
+Create `src/Toolkit.App/Tools/Startup/StartupToolModule.cs`:
+
+```csharp
+using System.Windows;
+using Toolkit.App.Shell;
+using Toolkit.Core;
+
+namespace Toolkit.App.Tools.Startup;
+
+public sealed class StartupToolModule : IToolModule
+{
+    public string Id => "startup";
+    public string Title => "Startup and Services";
+
+    public FrameworkElement CreateView(SettingsDocument settings, ISettingsStore store) =>
+        new StartupView(new StartupViewModel(settings, store, new WindowsStartupSource(), new WindowsServiceSource()));
+}
+```
 
 `StartupView.xaml`:
 
@@ -725,9 +1124,14 @@ Post background results with the same dispatcher pattern as `ProcessViewModel`. 
 </UserControl>
 ```
 
-The code-behind click handlers call the view model methods that ask and then change the selected row. `StartupToolModule` uses id `startup` and title `Startup and Services`, and creates the view with `new WindowsStartupSource()` and `new WindowsServiceSource()`.
+The filter box has no default button, so Enter does not enable or disable an item.
 
-Register `new StartupToolModule()` after `new DuplicateFinderToolModule()` in `MainWindow.xaml.cs`. Add `using Toolkit.App.Tools.Startup;`.
+In `MainWindow.xaml.cs`, add `using Toolkit.App.Tools.Startup;` and register the module after Duplicate Finder:
+
+```csharp
+            new DuplicateFinderToolModule(),
+            new StartupToolModule()
+```
 
 - [ ] **Step 4: Build and test**
 
