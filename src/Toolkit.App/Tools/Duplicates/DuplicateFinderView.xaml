@@ -1,0 +1,22 @@
+<UserControl x:Class="Toolkit.App.Tools.Duplicates.DuplicateFinderView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <DockPanel Margin="12">
+    <TextBlock DockPanel.Dock="Bottom" Margin="0,8,0,0" Text="{Binding Status}" />
+    <StackPanel DockPanel.Dock="Top">
+      <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+        <Button Content="Add" Click="Add_Click" />
+        <Button Content="Remove" Margin="8,0,0,0" Click="Remove_Click" />
+        <Button Content="Scan" Margin="8,0,0,0" Command="{Binding ScanCommand}" />
+      </StackPanel>
+      <ListBox Height="80" Margin="0,0,0,8" ItemsSource="{Binding Folders}" SelectedItem="{Binding SelectedFolder}" />
+      <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+        <Button Content="Copy" Click="Copy_Click" />
+        <Button Content="Move" Margin="8,0,0,0" Click="Move_Click" />
+        <Button Content="Delete" Margin="8,0,0,0" Click="Delete_Click" />
+        <Button Content="Merge" Margin="8,0,0,0" Click="Merge_Click" />
+      </StackPanel>
+    </StackPanel>
+    <ListBox ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}" DisplayMemberPath="Label" />
+  </DockPanel>
+</UserControl>

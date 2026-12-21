@@ -18,6 +18,7 @@ using Toolkit.App.Tools.Ping;
 using Toolkit.App.Tools.Process;
 using Toolkit.App.Tools.Clipboard;
 using Toolkit.App.Tools.CodeSnippets;
+using Toolkit.App.Tools.Duplicates;
 using Toolkit.App.Tools.Timestamp;
 using Toolkit.Core;
 
@@ -56,7 +57,8 @@ public partial class MainWindow : Window
             new PingToolModule(),
             new ProcessToolModule(),
             new ClipboardToolModule(_clipboardCatalog, _clipboardSource),
-            new CodeSnippetsToolModule()
+            new CodeSnippetsToolModule(),
+            new DuplicateFinderToolModule()
         ];
         InitializeComponent();
         ToolList.ItemsSource = _modules;
