@@ -108,7 +108,7 @@ public sealed class TextExpanderViewModel : ViewModelBase
             return;
         }
 
-        Clipboard.SetText(expansion);
+        System.Windows.Clipboard.SetText(expansion);
         Status = "Copied.";
     }
 
