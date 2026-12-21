@@ -45,6 +45,7 @@ public sealed class SettingsDocument
     public List<Snippet> Snippets { get; set; } = new();
     public List<Note> Notes { get; set; } = new();
     public List<CodeSnippet> CodeSnippets { get; set; } = new();
+    public List<string> DuplicateFolders { get; set; } = new();
     public List<HistoryEntry> History { get; set; } = new();
 
     public string ToJson() => JsonSerializer.Serialize(this, Options);
@@ -99,6 +100,8 @@ public sealed class SettingsDocument
                 snippet.Language ??= "";
                 snippet.Body ??= "";
             }
+            document.DuplicateFolders ??= new List<string>();
+            document.DuplicateFolders.RemoveAll(folder => folder is null || folder.All(ch => ch == ' '));
             document.History ??= new List<HistoryEntry>();
             document.History.RemoveAll(entry => entry is null);
             foreach (var entry in document.History)
