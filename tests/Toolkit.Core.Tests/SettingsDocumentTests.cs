@@ -270,6 +270,26 @@ public class SettingsDocumentTests
     }
 
     [Fact]
+    public void Duplicate_folders_round_trip_and_nulls_load_empty()
+    {
+        var document = new SettingsDocument
+        {
+            DuplicateFolders = ["C:\\a", "C:\\b"]
+        };
+
+        var loaded = SettingsDocument.FromJson(document.ToJson());
+        var missing = SettingsDocument.FromJson("""{"duplicateFolders":null}""");
+        var nullEntry = SettingsDocument.FromJson("""{"duplicateFolders":[null,"   ","C:\\a","\t"]}""");
+
+        Assert.True(loaded.Ok);
+        Assert.Equal(["C:\\a", "C:\\b"], loaded.Value!.DuplicateFolders);
+        Assert.True(missing.Ok);
+        Assert.Empty(missing.Value!.DuplicateFolders);
+        Assert.True(nullEntry.Ok);
+        Assert.Equal(["C:\\a", "\t"], nullEntry.Value!.DuplicateFolders);
+    }
+
+    [Fact]
     public void Last_disk_folder_round_trips_and_null_loads_empty()
     {
         var document = new SettingsDocument { LastDiskFolder = @"C:\data" };
