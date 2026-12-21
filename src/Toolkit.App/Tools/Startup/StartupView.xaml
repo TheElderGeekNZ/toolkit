@@ -1,0 +1,34 @@
+<UserControl x:Class="Toolkit.App.Tools.Startup.StartupView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <DockPanel Margin="12">
+    <TextBlock DockPanel.Dock="Bottom" Margin="0,8,0,0" Text="{Binding Status}" />
+    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+      <TextBlock Text="Filter" VerticalAlignment="Center" />
+      <TextBox Width="360" Margin="8,0,8,0" Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged}" />
+      <Button Content="Refresh" Command="{Binding RefreshCommand}" />
+    </StackPanel>
+    <Grid>
+      <Grid.RowDefinitions>
+        <RowDefinition Height="*" />
+        <RowDefinition Height="*" />
+      </Grid.RowDefinitions>
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+          <TextBlock Text="Startup" VerticalAlignment="Center" />
+          <Button Content="Enable" Margin="8,0,0,0" Click="EnableStartup_Click" />
+          <Button Content="Disable" Margin="8,0,0,0" Click="DisableStartup_Click" />
+        </StackPanel>
+        <ListBox ItemsSource="{Binding StartupRows}" SelectedItem="{Binding SelectedStartup}" DisplayMemberPath="Text" />
+      </DockPanel>
+      <DockPanel Grid.Row="1" Margin="0,8,0,0">
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+          <TextBlock Text="Services" VerticalAlignment="Center" />
+          <Button Content="Enable" Margin="8,0,0,0" Click="EnableService_Click" />
+          <Button Content="Disable" Margin="8,0,0,0" Click="DisableService_Click" />
+        </StackPanel>
+        <ListBox ItemsSource="{Binding ServiceRows}" SelectedItem="{Binding SelectedService}" DisplayMemberPath="Text" />
+      </DockPanel>
+    </Grid>
+  </DockPanel>
+</UserControl>

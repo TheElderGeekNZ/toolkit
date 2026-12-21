@@ -360,6 +360,20 @@ public class SettingsDocumentTests
     }
 
     [Fact]
+    public void Last_startup_filter_round_trips_and_null_loads_empty()
+    {
+        var document = new SettingsDocument { LastStartupFilter = "Toolkit" };
+
+        var loaded = SettingsDocument.FromJson(document.ToJson());
+        var missing = SettingsDocument.FromJson("""{"lastStartupFilter":null}""");
+
+        Assert.True(loaded.Ok);
+        Assert.Equal("Toolkit", loaded.Value!.LastStartupFilter);
+        Assert.True(missing.Ok);
+        Assert.Equal("", missing.Value!.LastStartupFilter);
+    }
+
+    [Fact]
     public void Pinned_clipboard_items_round_trip_and_null_loads_empty()
     {
         var document = new SettingsDocument
