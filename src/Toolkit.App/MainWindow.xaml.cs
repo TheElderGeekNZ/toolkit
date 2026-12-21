@@ -1,5 +1,6 @@
 ﻿using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Interop;
 using Toolkit.App.Shell;
 using Toolkit.App.Tools.Dns;
 using Toolkit.App.Tools.Environment;
@@ -15,19 +16,27 @@ using Toolkit.App.Tools.Http;
 using Toolkit.App.Tools.Scan;
 using Toolkit.App.Tools.Ping;
 using Toolkit.App.Tools.Process;
+using Toolkit.App.Tools.Clipboard;
 using Toolkit.App.Tools.Timestamp;
+using Toolkit.Core;
 
 namespace Toolkit.App;
 
 public partial class MainWindow : Window
 {
     private readonly SettingsStore _store;
+    private readonly ClipboardCatalog _clipboardCatalog;
+    private readonly WindowsClipboardSource _clipboardSource;
+    private readonly ClipboardWatcher _clipboardWatcher;
     private readonly List<IToolModule> _modules;
     private bool _loading = true;
 
     public MainWindow(SettingsStore store)
     {
         _store = store;
+        _clipboardCatalog = new ClipboardCatalog(store.Current.PinnedClipboardItems);
+        _clipboardSource = new WindowsClipboardSource();
+        _clipboardWatcher = new ClipboardWatcher(_clipboardCatalog, _clipboardSource, OnClipboardChanged);
         _modules =
         [
             new HashToolModule(),
@@ -44,7 +53,8 @@ public partial class MainWindow : Window
             new HttpClientToolModule(),
             new PortScannerToolModule(),
             new PingToolModule(),
-            new ProcessToolModule()
+            new ProcessToolModule(),
+            new ClipboardToolModule(_clipboardCatalog, _clipboardSource)
         ];
         InitializeComponent();
         ToolList.ItemsSource = _modules;
@@ -52,6 +62,19 @@ public partial class MainWindow : Window
         ToolList.SelectedItem = selected;
         _loading = false;
         ShowModule(selected);
+        Loaded += OnLoaded;
+    }
+
+    private void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        var hwnd = new WindowInteropHelper(this).Handle;
+        _clipboardWatcher.Start(hwnd);
+    }
+
+    private void OnClipboardChanged(bool readOk)
+    {
+        if (ToolContent.Content is FrameworkElement { DataContext: ClipboardViewModel model })
+            model.RefreshFromCatalog(readOk);
     }
 
     private void ToolList_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -82,6 +105,7 @@ public partial class MainWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        _clipboardWatcher.Stop();
         _store.Save();
         base.OnClosed(e);
     }

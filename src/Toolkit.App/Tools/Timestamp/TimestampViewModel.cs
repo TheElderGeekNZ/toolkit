@@ -71,7 +71,7 @@ public sealed class TimestampViewModel : ViewModelBase
         {
             if (string.IsNullOrEmpty(SelectedCopyText))
                 return;
-            Clipboard.SetText(SelectedCopyText);
+            System.Windows.Clipboard.SetText(SelectedCopyText);
             Status = "Copied.";
         }
         catch (Exception)
