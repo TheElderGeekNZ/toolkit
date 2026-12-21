@@ -58,9 +58,9 @@ public sealed class DuplicateFinderViewModel : ViewModelBase
         }
 
         Folders = Folders.Append(folder).ToList();
-        SaveFolders();
-        if (Status != "Settings could not be saved.")
-            Status = "";
+        if (!SaveFolders())
+            return;
+        Status = "";
     }
 
     public void RemoveFolder()
@@ -96,9 +96,16 @@ public sealed class DuplicateFinderViewModel : ViewModelBase
             return;
         }
 
-        _scan.Delete(_selectedPath);
-        RemovePaths([_selectedPath]);
-        Status = "Deleted.";
+        try
+        {
+            _scan.Delete(_selectedPath);
+            RemovePaths([_selectedPath]);
+            Status = "Deleted.";
+        }
+        catch (Exception ex)
+        {
+            Status = ex.Message;
+        }
     }
 
     public string? PrepareMerge()
@@ -305,11 +312,14 @@ public sealed class DuplicateFinderViewModel : ViewModelBase
         return rows;
     }
 
-    private void SaveFolders()
+    private bool SaveFolders()
     {
         _store.Current.DuplicateFolders = Folders.ToList();
-        if (!_store.Save())
-            Status = "Settings could not be saved.";
+        if (_store.Save())
+            return true;
+
+        Status = "Settings could not be saved.";
+        return false;
     }
 
     private static void Post(Action action)
