@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.Win32;
@@ -20,7 +21,9 @@ public sealed class WindowsServiceSource : IServiceSource
                 if (key is null)
                     continue;
                 var type = Convert.ToInt32(key.GetValue("Type") ?? 0);
-                if ((type & 0x30) == 0)
+                if ((type & Win32Service) == 0)
+                    continue;
+                if ((type & UserServiceTemplate) != 0 && (type & UserServiceInstance) == 0)
                     continue;
                 var start = Convert.ToInt32(key.GetValue("Start") ?? 3);
                 var startType = start switch
@@ -51,13 +54,11 @@ public sealed class WindowsServiceSource : IServiceSource
         {
             var start = startType switch
             {
-                "Manual" => 3,
-                "Disabled" => 4,
+                "Manual" => 3u,
+                "Disabled" => 4u,
                 _ => throw new InvalidOperationException("The service could not be changed.")
             };
-            using var key = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\" + serviceName, true)
-                ?? throw new InvalidOperationException("The service could not be changed.");
-            key.SetValue("Start", start, RegistryValueKind.DWord);
+            SetServiceStart(serviceName, start);
             return CoreResult<bool>.Success(true);
         }
         catch (Exception ex)
@@ -89,6 +90,73 @@ public sealed class WindowsServiceSource : IServiceSource
 
         return serviceName;
     }
+
+    private static void SetServiceStart(string serviceName, uint start)
+    {
+        var manager = OpenSCManager(null, null, ScManagerConnect);
+        if (manager == IntPtr.Zero)
+            throw new Win32Exception(Marshal.GetLastWin32Error());
+        try
+        {
+            var service = OpenService(manager, serviceName, ServiceChangeConfig);
+            if (service == IntPtr.Zero)
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+            try
+            {
+                if (!ChangeServiceConfig(
+                    service,
+                    ServiceNoChange,
+                    start,
+                    ServiceNoChange,
+                    null,
+                    null,
+                    IntPtr.Zero,
+                    null,
+                    null,
+                    null,
+                    null))
+                    throw new Win32Exception(Marshal.GetLastWin32Error());
+            }
+            finally
+            {
+                CloseServiceHandle(service);
+            }
+        }
+        finally
+        {
+            CloseServiceHandle(manager);
+        }
+    }
+
+    private const int Win32Service = 0x30;
+    private const int UserServiceTemplate = 0x40;
+    private const int UserServiceInstance = 0x80;
+    private const uint ScManagerConnect = 0x0001;
+    private const uint ServiceChangeConfig = 0x0002;
+    private const uint ServiceNoChange = 0xFFFFFFFF;
+
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr OpenSCManager(string? machineName, string? databaseName, uint desiredAccess);
+
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr OpenService(IntPtr manager, string serviceName, uint desiredAccess);
+
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool ChangeServiceConfig(
+        IntPtr service,
+        uint serviceType,
+        uint startType,
+        uint errorControl,
+        string? binaryPath,
+        string? loadOrderGroup,
+        IntPtr tagId,
+        string? dependencies,
+        string? startName,
+        string? password,
+        string? displayName);
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    private static extern bool CloseServiceHandle(IntPtr handle);
 
     [DllImport("shlwapi.dll", CharSet = CharSet.Unicode)]
     private static extern int SHLoadIndirectString(

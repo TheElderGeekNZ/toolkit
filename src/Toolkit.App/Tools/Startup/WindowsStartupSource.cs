@@ -28,7 +28,8 @@ public sealed class WindowsStartupSource : IStartupSource
     {
         try
         {
-            var (root, path) = ApprovedKey(entry);
+            var root = entry.Place is "User Run" or "User Startup" ? Registry.CurrentUser : Registry.LocalMachine;
+            var path = entry.ApprovedPath.Length > 0 ? entry.ApprovedPath : ApprovedPath(entry.Place, "");
             using var key = root.CreateSubKey(path, true) ?? throw new InvalidOperationException("The startup item could not be changed.");
             var bytes = new byte[12];
             bytes[0] = enabled ? (byte)0x02 : (byte)0x03;
@@ -49,7 +50,8 @@ public sealed class WindowsStartupSource : IStartupSource
         foreach (var name in key.GetValueNames())
         {
             var command = key.GetValue(name)?.ToString() ?? "";
-            rows.Add(new StartupEntry(name, place, command, IsEnabled(root, ApprovedPath(place, path), name)));
+            var approved = ApprovedPath(place, path);
+            rows.Add(new StartupEntry(name, place, command, IsEnabled(root, approved, name), approved));
         }
     }
 
@@ -63,7 +65,8 @@ public sealed class WindowsStartupSource : IStartupSource
             if (string.Equals(name, "desktop.ini", StringComparison.OrdinalIgnoreCase))
                 continue;
             var root = place == "User Startup" ? Registry.CurrentUser : Registry.LocalMachine;
-            rows.Add(new StartupEntry(name, place, file, IsEnabled(root, ApprovedPath(place, ""), name)));
+            var approved = ApprovedPath(place, "");
+            rows.Add(new StartupEntry(name, place, file, IsEnabled(root, approved, name), approved));
         }
     }
 
@@ -75,17 +78,6 @@ public sealed class WindowsStartupSource : IStartupSource
         return bytes[0] != 0x03;
     }
 
-    private static (RegistryKey Root, string Path) ApprovedKey(StartupEntry entry) =>
-        entry.Place switch
-        {
-            "User Run" => (Registry.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"),
-            "Machine Run" when IsWow(entry) => (Registry.LocalMachine, @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run32"),
-            "Machine Run" => (Registry.LocalMachine, @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"),
-            "User Startup" => (Registry.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder"),
-            "Machine Startup" => (Registry.LocalMachine, @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder"),
-            _ => throw new InvalidOperationException("The startup item could not be changed.")
-        };
-
     private static string ApprovedPath(string place, string runPath) => place switch
     {
         "User Run" => @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run",
@@ -94,18 +86,4 @@ public sealed class WindowsStartupSource : IStartupSource
         "User Startup" => @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder",
         _ => @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder"
     };
-
-    private static bool IsWow(StartupEntry entry)
-    {
-        using var wow = Registry.LocalMachine.OpenSubKey(@"Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run");
-        using var native = Registry.LocalMachine.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run");
-        var wowCommand = wow?.GetValue(entry.Name)?.ToString();
-        var nativeCommand = native?.GetValue(entry.Name)?.ToString();
-        if (wowCommand is null)
-            return false;
-        if (nativeCommand is null)
-            return true;
-        return string.Equals(wowCommand, entry.Command, StringComparison.Ordinal)
-            && !string.Equals(nativeCommand, entry.Command, StringComparison.Ordinal);
-    }
 }
