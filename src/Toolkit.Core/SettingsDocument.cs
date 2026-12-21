@@ -41,6 +41,7 @@ public sealed class SettingsDocument
     public string LastScanHost { get; set; } = "";
     public string LastPingHost { get; set; } = "";
     public string LastProcessFilter { get; set; } = "";
+    public List<ClipboardItem> PinnedClipboardItems { get; set; } = new();
     public List<Snippet> Snippets { get; set; } = new();
     public List<Note> Notes { get; set; } = new();
     public List<HistoryEntry> History { get; set; } = new();
@@ -71,6 +72,10 @@ public sealed class SettingsDocument
             document.LastScanHost ??= "";
             document.LastPingHost ??= "";
             document.LastProcessFilter ??= "";
+            document.PinnedClipboardItems ??= new List<ClipboardItem>();
+            document.PinnedClipboardItems.RemoveAll(item => item is null);
+            foreach (var item in document.PinnedClipboardItems)
+                item.Text ??= "";
             document.Snippets ??= new List<Snippet>();
             document.Snippets.RemoveAll(snippet => snippet is null);
             foreach (var snippet in document.Snippets)

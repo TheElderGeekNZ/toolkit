@@ -307,4 +307,24 @@ public class SettingsDocumentTests
         Assert.True(missing.Ok);
         Assert.Equal("", missing.Value!.LastProcessFilter);
     }
+
+    [Fact]
+    public void Pinned_clipboard_items_round_trip_and_null_loads_empty()
+    {
+        var document = new SettingsDocument
+        {
+            PinnedClipboardItems =
+            [
+                new ClipboardItem { Text = "alpha", Pinned = true, CopiedAt = DateTimeOffset.UnixEpoch }
+            ]
+        };
+
+        var loaded = SettingsDocument.FromJson(document.ToJson());
+        var missing = SettingsDocument.FromJson("""{"pinnedClipboardItems":null}""");
+
+        Assert.True(loaded.Ok);
+        Assert.Equal("alpha", loaded.Value!.PinnedClipboardItems[0].Text);
+        Assert.True(missing.Ok);
+        Assert.Empty(missing.Value!.PinnedClipboardItems);
+    }
 }
