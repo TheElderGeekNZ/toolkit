@@ -18,6 +18,7 @@ public sealed class DuplicateFinderViewModel : ViewModelBase
     private string? _selectedPath;
     private IReadOnlyList<DuplicateGroup> _groups = [];
     private int _scanning;
+    private int _resultsVersion;
 
     public DuplicateFinderViewModel(SettingsDocument settings, ISettingsStore store, WindowsDuplicateScan scan)
     {
@@ -231,12 +232,13 @@ public sealed class DuplicateFinderViewModel : ViewModelBase
 
         Status = "Scanning.";
         var folders = Folders.ToList();
+        var version = _resultsVersion;
         Task.Run(() =>
         {
             try
             {
                 var result = _scan.Scan(folders);
-                Post(() => FinishScan(result));
+                Post(() => FinishScan(result, version));
             }
             catch (Exception ex)
             {
@@ -249,14 +251,23 @@ public sealed class DuplicateFinderViewModel : ViewModelBase
         });
     }
 
-    private void FinishScan(DuplicateScanResult result)
+    private void FinishScan(DuplicateScanResult result, int version)
     {
-        _groups = DuplicateFinder.Group(result.Files);
-        Rows = RowsFor(_groups);
-        SelectedRow = null;
-        _selectedPath = null;
-        Status = ScanStatus(_groups.Count, result.Skipped, result.FolderUnreadable);
-        Interlocked.Exchange(ref _scanning, 0);
+        try
+        {
+            if (version != _resultsVersion)
+                return;
+
+            _groups = DuplicateFinder.Group(result.Files);
+            Rows = RowsFor(_groups);
+            SelectedRow = null;
+            _selectedPath = null;
+            Status = ScanStatus(_groups.Count, result.Skipped, result.FolderUnreadable);
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _scanning, 0);
+        }
     }
 
     private static string ScanStatus(int groups, int skipped, bool folderUnreadable)
@@ -280,6 +291,7 @@ public sealed class DuplicateFinderViewModel : ViewModelBase
         Rows = RowsFor(_groups);
         SelectedRow = null;
         _selectedPath = null;
+        _resultsVersion++;
     }
 
     private void ReplacePath(string source, string destination)
@@ -294,6 +306,7 @@ public sealed class DuplicateFinderViewModel : ViewModelBase
         Rows = RowsFor(_groups);
         SelectedRow = Rows.FirstOrDefault(row => row.IsFile && string.Equals(row.Path, destination, StringComparison.Ordinal));
         _selectedPath = SelectedRow?.Path;
+        _resultsVersion++;
     }
 
     private DuplicateGroup? FindGroup(string path) =>

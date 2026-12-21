@@ -20,9 +20,18 @@ public static class DuplicateFinder
             }
         }
 
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var unique = new List<DuplicateFile>();
+        foreach (var file in cleaned)
+        {
+            if (!seen.Add(file.Path))
+                continue;
+            unique.Add(file);
+        }
+
         var content = new Dictionary<(long Size, string Hash), List<DuplicateFile>>();
         var empty = new Dictionary<string, List<DuplicateFile>>(StringComparer.OrdinalIgnoreCase);
-        foreach (var file in cleaned)
+        foreach (var file in unique)
         {
             if (file.Size == 0)
             {

@@ -9,11 +9,12 @@ public sealed class WindowsDuplicateScan
     public DuplicateScanResult Scan(IReadOnlyList<string> folders)
     {
         var files = new List<DuplicateFile>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var skipped = 0;
         var unreadable = false;
         foreach (var folder in folders)
         {
-            if (!Walk(folder, files, ref skipped, chosen: true))
+            if (!Walk(folder, files, seen, ref skipped, chosen: true))
                 unreadable = true;
         }
 
@@ -38,7 +39,7 @@ public sealed class WindowsDuplicateScan
 
     public void Delete(string path) => File.Delete(path);
 
-    private static bool Walk(string directory, List<DuplicateFile> files, ref int skipped, bool chosen)
+    private static bool Walk(string directory, List<DuplicateFile> files, HashSet<string> seen, ref int skipped, bool chosen)
     {
         if (chosen)
         {
@@ -75,9 +76,12 @@ public sealed class WindowsDuplicateScan
                     continue;
                 if (attributes.HasFlag(FileAttributes.Directory))
                 {
-                    Walk(entry, files, ref skipped, chosen: false);
+                    Walk(entry, files, seen, ref skipped, chosen: false);
                     continue;
                 }
+
+                if (!seen.Add(entry))
+                    continue;
 
                 var info = new FileInfo(entry);
                 var size = info.Length;

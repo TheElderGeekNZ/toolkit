@@ -61,4 +61,25 @@ public class DuplicateFinderTests
         Assert.Equal(2, groups[1].Files[0].Size);
         Assert.Equal([@"C:\small\a.txt", @"C:\small\b.txt"], groups[1].Files.Select(file => file.Path));
     }
+
+    [Fact]
+    public void The_same_path_is_kept_once()
+    {
+        var alone = DuplicateFinder.Group(
+        [
+            File(@"C:\a\same.txt", "same.txt", 4, "aa"),
+            File(@"C:\a\SAME.txt", "SAME.txt", 4, "aa")
+        ]);
+        Assert.Empty(alone);
+
+        var groups = DuplicateFinder.Group(
+        [
+            File(@"C:\a\same.txt", "same.txt", 4, "aa"),
+            File(@"C:\a\SAME.txt", "SAME.txt", 4, "aa"),
+            File(@"C:\b\same.txt", "same.txt", 4, "aa")
+        ]);
+
+        Assert.Single(groups);
+        Assert.Equal([@"C:\a\same.txt", @"C:\b\same.txt"], groups[0].Files.Select(file => file.Path));
+    }
 }
