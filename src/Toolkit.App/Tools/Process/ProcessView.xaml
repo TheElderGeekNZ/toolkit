@@ -1,0 +1,14 @@
+<UserControl x:Class="Toolkit.App.Tools.Process.ProcessView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <DockPanel Margin="12">
+    <TextBlock DockPanel.Dock="Bottom" Margin="0,8,0,0" Text="{Binding Status}" />
+    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+      <TextBlock Text="Filter" VerticalAlignment="Center" />
+      <TextBox Width="360" Margin="8,0,8,0" Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged}" />
+      <Button Content="Refresh" Command="{Binding RefreshCommand}" />
+      <Button Content="End Process" Margin="8,0,0,0" Command="{Binding EndCommand}" />
+    </StackPanel>
+    <ListBox ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}" />
+  </DockPanel>
+</UserControl>

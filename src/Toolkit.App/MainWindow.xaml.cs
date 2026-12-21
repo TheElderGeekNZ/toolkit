@@ -14,6 +14,7 @@ using Toolkit.App.Tools.Disk;
 using Toolkit.App.Tools.Http;
 using Toolkit.App.Tools.Scan;
 using Toolkit.App.Tools.Ping;
+using Toolkit.App.Tools.Process;
 using Toolkit.App.Tools.Timestamp;
 
 namespace Toolkit.App;
@@ -42,7 +43,8 @@ public partial class MainWindow : Window
             new DiskAnalyzerToolModule(),
             new HttpClientToolModule(),
             new PortScannerToolModule(),
-            new PingToolModule()
+            new PingToolModule(),
+            new ProcessToolModule()
         ];
         InitializeComponent();
         ToolList.ItemsSource = _modules;

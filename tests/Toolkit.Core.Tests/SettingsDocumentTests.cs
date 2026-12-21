@@ -293,4 +293,18 @@ public class SettingsDocumentTests
         Assert.True(missing.Ok);
         Assert.Equal("", missing.Value!.LastPingHost);
     }
+
+    [Fact]
+    public void Last_process_filter_round_trips_and_null_loads_empty()
+    {
+        var document = new SettingsDocument { LastProcessFilter = "Toolkit" };
+
+        var loaded = SettingsDocument.FromJson(document.ToJson());
+        var missing = SettingsDocument.FromJson("""{"lastProcessFilter":null}""");
+
+        Assert.True(loaded.Ok);
+        Assert.Equal("Toolkit", loaded.Value!.LastProcessFilter);
+        Assert.True(missing.Ok);
+        Assert.Equal("", missing.Value!.LastProcessFilter);
+    }
 }
