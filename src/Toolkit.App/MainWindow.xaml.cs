@@ -17,6 +17,7 @@ using Toolkit.App.Tools.Scan;
 using Toolkit.App.Tools.Ping;
 using Toolkit.App.Tools.Process;
 using Toolkit.App.Tools.Clipboard;
+using Toolkit.App.Tools.CodeSnippets;
 using Toolkit.App.Tools.Timestamp;
 using Toolkit.Core;
 
@@ -54,7 +55,8 @@ public partial class MainWindow : Window
             new PortScannerToolModule(),
             new PingToolModule(),
             new ProcessToolModule(),
-            new ClipboardToolModule(_clipboardCatalog, _clipboardSource)
+            new ClipboardToolModule(_clipboardCatalog, _clipboardSource),
+            new CodeSnippetsToolModule()
         ];
         InitializeComponent();
         ToolList.ItemsSource = _modules;

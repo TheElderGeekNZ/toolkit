@@ -44,6 +44,7 @@ public sealed class SettingsDocument
     public List<ClipboardItem> PinnedClipboardItems { get; set; } = new();
     public List<Snippet> Snippets { get; set; } = new();
     public List<Note> Notes { get; set; } = new();
+    public List<CodeSnippet> CodeSnippets { get; set; } = new();
     public List<HistoryEntry> History { get; set; } = new();
 
     public string ToJson() => JsonSerializer.Serialize(this, Options);
@@ -89,6 +90,14 @@ public sealed class SettingsDocument
             {
                 note.Title ??= "";
                 note.Body ??= "";
+            }
+            document.CodeSnippets ??= new List<CodeSnippet>();
+            document.CodeSnippets.RemoveAll(snippet => snippet is null);
+            foreach (var snippet in document.CodeSnippets)
+            {
+                snippet.Title ??= "";
+                snippet.Language ??= "";
+                snippet.Body ??= "";
             }
             document.History ??= new List<HistoryEntry>();
             document.History.RemoveAll(entry => entry is null);

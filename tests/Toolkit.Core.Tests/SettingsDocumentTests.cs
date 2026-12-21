@@ -239,6 +239,37 @@ public class SettingsDocumentTests
     }
 
     [Fact]
+    public void Code_snippets_round_trip_and_nulls_load_empty()
+    {
+        var document = new SettingsDocument
+        {
+            CodeSnippets =
+            [
+                new CodeSnippet { Title = "Work", Language = "C#", Body = "hello\nthere" },
+                new CodeSnippet { Title = "work", Language = "", Body = "" }
+            ]
+        };
+
+        var loaded = SettingsDocument.FromJson(document.ToJson());
+        var missing = SettingsDocument.FromJson("""{"codeSnippets":null}""");
+        var nullEntry = SettingsDocument.FromJson("""{"codeSnippets":[null,{"title":null,"language":null,"body":null}]}""");
+
+        Assert.True(loaded.Ok);
+        Assert.Equal(["Work", "work"], loaded.Value!.CodeSnippets.Select(snippet => snippet.Title));
+        Assert.Equal("C#", loaded.Value!.CodeSnippets[0].Language);
+        Assert.Equal("hello\nthere", loaded.Value!.CodeSnippets[0].Body);
+        Assert.Equal("", loaded.Value!.CodeSnippets[1].Language);
+        Assert.Equal("", loaded.Value!.CodeSnippets[1].Body);
+        Assert.True(missing.Ok);
+        Assert.Empty(missing.Value!.CodeSnippets);
+        Assert.True(nullEntry.Ok);
+        Assert.Single(nullEntry.Value!.CodeSnippets);
+        Assert.Equal("", nullEntry.Value!.CodeSnippets[0].Title);
+        Assert.Equal("", nullEntry.Value!.CodeSnippets[0].Language);
+        Assert.Equal("", nullEntry.Value!.CodeSnippets[0].Body);
+    }
+
+    [Fact]
     public void Last_disk_folder_round_trips_and_null_loads_empty()
     {
         var document = new SettingsDocument { LastDiskFolder = @"C:\data" };
