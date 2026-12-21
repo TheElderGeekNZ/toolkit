@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+using System.Text;
 using Microsoft.Win32;
 using Toolkit.Core;
 
@@ -30,7 +32,7 @@ public sealed class WindowsServiceSource : IServiceSource
                     4 => "Disabled",
                     _ => "Manual"
                 };
-                var display = key.GetValue("DisplayName")?.ToString() ?? "";
+                var display = ResolveDisplayName(key.GetValue("DisplayName")?.ToString() ?? "", name);
                 var enabled = startType is "Automatic" or "Manual" or "Boot" or "System";
                 rows.Add(new ServiceEntry(display, name, startType, enabled));
             }
@@ -63,4 +65,35 @@ public sealed class WindowsServiceSource : IServiceSource
             return CoreResult<bool>.Fail(ex.Message);
         }
     }
+
+    private static string ResolveDisplayName(string display, string serviceName)
+    {
+        if (display.Length == 0 || display[0] != '@')
+            return display;
+
+        var buffer = new StringBuilder(1024);
+        if (SHLoadIndirectString(display, buffer, buffer.Capacity, IntPtr.Zero) == 0)
+        {
+            var resolved = buffer.ToString();
+            if (resolved.Length > 0 && resolved[0] != '@')
+                return resolved;
+        }
+
+        var separator = display.LastIndexOf(';');
+        if (separator >= 0 && separator < display.Length - 1)
+        {
+            var fallback = display[(separator + 1)..].Trim();
+            if (fallback.Length > 0 && fallback[0] != '@')
+                return fallback;
+        }
+
+        return serviceName;
+    }
+
+    [DllImport("shlwapi.dll", CharSet = CharSet.Unicode)]
+    private static extern int SHLoadIndirectString(
+        string pszSource,
+        StringBuilder pszOutBuf,
+        int cchOutBuf,
+        IntPtr ppvReserved);
 }
