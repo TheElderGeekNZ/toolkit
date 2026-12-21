@@ -14,6 +14,7 @@ public sealed class ClipboardViewModel : ViewModelBase
     private ClipboardRow? _selectedRow;
     private string _search = "";
     private bool _keepCopyStatus;
+    private string? _copiedText;
 
     public ClipboardViewModel(ClipboardCatalog catalog, ISettingsStore store, IClipboardSource source)
     {
@@ -51,18 +52,19 @@ public sealed class ClipboardViewModel : ViewModelBase
     {
         if (!readOk)
         {
+            ClearCopyStatus();
             Status = "The clipboard could not be read.";
             return;
         }
 
+        var echo = _keepCopyStatus && IsCopyEcho();
+        ClearCopyStatus();
+
         var previous = Rows.Select(row => (row.Text, row.Pinned, row.Display)).ToList();
         ShowRows(keepSelection: true);
         var current = Rows.Select(row => (row.Text, row.Pinned, row.Display)).ToList();
-        if (_keepCopyStatus)
-        {
-            _keepCopyStatus = false;
+        if (echo)
             return;
-        }
 
         if (!previous.SequenceEqual(current))
             Status = ItemCountStatus();
@@ -86,6 +88,25 @@ public sealed class ClipboardViewModel : ViewModelBase
 
         Status = "Copied.";
         _keepCopyStatus = true;
+        _copiedText = selected.Text;
+    }
+
+    private bool IsCopyEcho()
+    {
+        if (_copiedText is null)
+            return false;
+
+        var copied = _catalog.Items.FirstOrDefault(item => item.Text == _copiedText);
+        if (copied is null)
+            return false;
+
+        return _catalog.Items.All(item => item.CopiedAt <= copied.CopiedAt);
+    }
+
+    private void ClearCopyStatus()
+    {
+        _keepCopyStatus = false;
+        _copiedText = null;
     }
 
     private void Pin()
