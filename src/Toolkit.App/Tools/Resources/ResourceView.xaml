@@ -1,0 +1,51 @@
+<UserControl x:Class="Toolkit.App.Tools.Resources.ResourceView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <DockPanel Margin="12">
+    <TextBlock DockPanel.Dock="Bottom" Margin="0,8,0,0" Text="{Binding Status}" />
+    <Grid>
+      <Grid.RowDefinitions>
+        <RowDefinition Height="*" />
+        <RowDefinition Height="*" />
+        <RowDefinition Height="*" />
+        <RowDefinition Height="*" />
+      </Grid.RowDefinitions>
+      <DockPanel Margin="0,0,0,8">
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,4">
+          <TextBlock Text="CPU" FontWeight="Bold" />
+          <TextBlock Margin="12,0,0,0" Text="{Binding CpuText}" />
+        </StackPanel>
+        <Border BorderBrush="#FFCCCCCC" BorderThickness="1" Width="360" Height="72" HorizontalAlignment="Left">
+          <Polyline Points="{Binding CpuLine}" Stroke="Black" StrokeThickness="1" />
+        </Border>
+      </DockPanel>
+      <DockPanel Grid.Row="1" Margin="0,0,0,8">
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,4">
+          <TextBlock Text="Memory" FontWeight="Bold" />
+          <TextBlock Margin="12,0,0,0" Text="{Binding MemoryText}" />
+        </StackPanel>
+        <Border BorderBrush="#FFCCCCCC" BorderThickness="1" Width="360" Height="72" HorizontalAlignment="Left">
+          <Polyline Points="{Binding MemoryLine}" Stroke="Black" StrokeThickness="1" />
+        </Border>
+      </DockPanel>
+      <DockPanel Grid.Row="2" Margin="0,0,0,8">
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,4">
+          <TextBlock Text="Disk" FontWeight="Bold" />
+          <TextBlock Margin="12,0,0,0" Text="{Binding DiskText}" />
+        </StackPanel>
+        <Border BorderBrush="#FFCCCCCC" BorderThickness="1" Width="360" Height="72" HorizontalAlignment="Left">
+          <Polyline Points="{Binding DiskLine}" Stroke="Black" StrokeThickness="1" />
+        </Border>
+      </DockPanel>
+      <DockPanel Grid.Row="3">
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,4">
+          <TextBlock Text="Network" FontWeight="Bold" />
+          <TextBlock Margin="12,0,0,0" Text="{Binding NetworkText}" />
+        </StackPanel>
+        <Border BorderBrush="#FFCCCCCC" BorderThickness="1" Width="360" Height="72" HorizontalAlignment="Left">
+          <Polyline Points="{Binding NetworkLine}" Stroke="Black" StrokeThickness="1" />
+        </Border>
+      </DockPanel>
+    </Grid>
+  </DockPanel>
+</UserControl>
