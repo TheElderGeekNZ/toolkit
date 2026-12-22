@@ -54,6 +54,15 @@ public class ColorServiceTests
     }
 
     [Fact]
+    public void Hex_with_non_digit_characters_fails()
+    {
+        var parsed = ColorService.Parse("#33 66C");
+
+        Assert.False(parsed.Ok);
+        Assert.Equal("The color could not be read.", parsed.Error);
+    }
+
+    [Fact]
     public void Remember_moves_repeats_forward_and_keeps_twenty()
     {
         IReadOnlyList<string> history = [];

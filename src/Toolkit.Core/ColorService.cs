@@ -68,6 +68,12 @@ public static class ColorService
         if (value.Length is not (4 or 7) || value[0] != '#')
             return false;
         var digits = value[1..];
+        foreach (var c in digits)
+        {
+            if (c is not (>= '0' and <= '9' or >= 'A' and <= 'F' or >= 'a' and <= 'f'))
+                return false;
+        }
+
         if (digits.Length == 3)
             digits = string.Concat(digits[0], digits[0], digits[1], digits[1], digits[2], digits[2]);
         if (!byte.TryParse(digits[..2], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var r) ||
