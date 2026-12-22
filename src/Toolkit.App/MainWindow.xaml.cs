@@ -22,6 +22,7 @@ using Toolkit.App.Tools.Duplicates;
 using Toolkit.App.Tools.Startup;
 using Toolkit.App.Tools.Resources;
 using Toolkit.App.Tools.Connections;
+using Toolkit.App.Tools.ColorPicker;
 using Toolkit.App.Tools.Timestamp;
 using Toolkit.Core;
 
@@ -64,7 +65,8 @@ public partial class MainWindow : Window
             new DuplicateFinderToolModule(),
             new StartupToolModule(),
             new ResourceToolModule(),
-            new ConnectionToolModule()
+            new ConnectionToolModule(),
+            new ColorPickerToolModule()
         ];
         InitializeComponent();
         ToolList.ItemsSource = _modules;
