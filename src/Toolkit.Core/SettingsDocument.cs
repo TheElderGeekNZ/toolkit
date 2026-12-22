@@ -43,6 +43,7 @@ public sealed class SettingsDocument
     public string LastProcessFilter { get; set; } = "";
     public string LastStartupFilter { get; set; } = "";
     public string LastConnectionFilter { get; set; } = "";
+    public List<string> ColorHistory { get; set; } = new();
     public List<ClipboardItem> PinnedClipboardItems { get; set; } = new();
     public List<Snippet> Snippets { get; set; } = new();
     public List<Note> Notes { get; set; } = new();
@@ -78,6 +79,22 @@ public sealed class SettingsDocument
             document.LastProcessFilter ??= "";
             document.LastStartupFilter ??= "";
             document.LastConnectionFilter ??= "";
+            document.ColorHistory ??= new List<string>();
+            var colors = new List<string>();
+            foreach (var entry in document.ColorHistory)
+            {
+                if (entry is null)
+                    continue;
+                var parsed = ColorService.Parse(entry);
+                if (!parsed.Ok)
+                    continue;
+                var hex = parsed.Value!.Hex;
+                if (!colors.Contains(hex))
+                    colors.Add(hex);
+                if (colors.Count == 20)
+                    break;
+            }
+            document.ColorHistory = colors;
             document.PinnedClipboardItems ??= new List<ClipboardItem>();
             document.PinnedClipboardItems.RemoveAll(item => item is null);
             foreach (var item in document.PinnedClipboardItems)

@@ -388,6 +388,20 @@ public class SettingsDocumentTests
     }
 
     [Fact]
+    public void Color_history_round_trips_and_null_loads_empty()
+    {
+        var document = new SettingsDocument { ColorHistory = ["#3366CC", "#000000"] };
+
+        var loaded = SettingsDocument.FromJson(document.ToJson());
+        var missing = SettingsDocument.FromJson("""{"colorHistory":null}""");
+
+        Assert.True(loaded.Ok);
+        Assert.Equal(["#3366CC", "#000000"], loaded.Value!.ColorHistory);
+        Assert.True(missing.Ok);
+        Assert.Empty(missing.Value!.ColorHistory);
+    }
+
+    [Fact]
     public void Pinned_clipboard_items_round_trip_and_null_loads_empty()
     {
         var document = new SettingsDocument
