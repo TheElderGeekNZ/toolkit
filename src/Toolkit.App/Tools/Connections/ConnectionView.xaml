@@ -1,0 +1,23 @@
+<UserControl x:Class="Toolkit.App.Tools.Connections.ConnectionView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <DockPanel Margin="12">
+    <TextBlock DockPanel.Dock="Bottom" Margin="0,8,0,0" Text="{Binding Status}" />
+    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+      <TextBlock Text="Filter" VerticalAlignment="Center" />
+      <TextBox Width="360" Margin="8,0,0,0" Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged}" />
+    </StackPanel>
+    <ListView ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}">
+      <ListView.View>
+        <GridView>
+          <GridViewColumn Header="Protocol" DisplayMemberBinding="{Binding Protocol}" Width="70" />
+          <GridViewColumn Header="Process" DisplayMemberBinding="{Binding ProcessName}" Width="140" />
+          <GridViewColumn Header="PID" DisplayMemberBinding="{Binding Pid}" Width="60" />
+          <GridViewColumn Header="Local" DisplayMemberBinding="{Binding Local}" Width="180" />
+          <GridViewColumn Header="Remote" DisplayMemberBinding="{Binding Remote}" Width="180" />
+          <GridViewColumn Header="State" DisplayMemberBinding="{Binding State}" Width="110" />
+        </GridView>
+      </ListView.View>
+    </ListView>
+  </DockPanel>
+</UserControl>

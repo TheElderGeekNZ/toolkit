@@ -374,6 +374,20 @@ public class SettingsDocumentTests
     }
 
     [Fact]
+    public void Last_connection_filter_round_trips_and_null_loads_empty()
+    {
+        var document = new SettingsDocument { LastConnectionFilter = "443" };
+
+        var loaded = SettingsDocument.FromJson(document.ToJson());
+        var missing = SettingsDocument.FromJson("""{"lastConnectionFilter":null}""");
+
+        Assert.True(loaded.Ok);
+        Assert.Equal("443", loaded.Value!.LastConnectionFilter);
+        Assert.True(missing.Ok);
+        Assert.Equal("", missing.Value!.LastConnectionFilter);
+    }
+
+    [Fact]
     public void Pinned_clipboard_items_round_trip_and_null_loads_empty()
     {
         var document = new SettingsDocument
