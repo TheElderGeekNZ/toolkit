@@ -21,6 +21,7 @@ using Toolkit.App.Tools.CodeSnippets;
 using Toolkit.App.Tools.Duplicates;
 using Toolkit.App.Tools.Startup;
 using Toolkit.App.Tools.Resources;
+using Toolkit.App.Tools.Connections;
 using Toolkit.App.Tools.Timestamp;
 using Toolkit.Core;
 
@@ -62,7 +63,8 @@ public partial class MainWindow : Window
             new CodeSnippetsToolModule(),
             new DuplicateFinderToolModule(),
             new StartupToolModule(),
-            new ResourceToolModule()
+            new ResourceToolModule(),
+            new ConnectionToolModule()
         ];
         InitializeComponent();
         ToolList.ItemsSource = _modules;
