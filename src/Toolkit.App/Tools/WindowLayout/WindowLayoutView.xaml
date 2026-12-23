@@ -15,9 +15,9 @@
             <DataTemplate>
               <CheckBox IsChecked="{Binding Selected}">
                 <TextBlock>
-                  <Run Text="{Binding ProcessName}" />
+                  <Run Text="{Binding ProcessName, Mode=OneWay}" />
                   <Run Text=" — " />
-                  <Run Text="{Binding Title}" />
+                  <Run Text="{Binding Title, Mode=OneWay}" />
                 </TextBlock>
               </CheckBox>
             </DataTemplate>
