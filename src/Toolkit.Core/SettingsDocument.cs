@@ -44,6 +44,7 @@ public sealed class SettingsDocument
     public string LastStartupFilter { get; set; } = "";
     public string LastConnectionFilter { get; set; } = "";
     public List<string> ColorHistory { get; set; } = new();
+    public List<WindowLayout> WindowLayouts { get; set; } = new();
     public List<ClipboardItem> PinnedClipboardItems { get; set; } = new();
     public List<Snippet> Snippets { get; set; } = new();
     public List<Note> Notes { get; set; } = new();
@@ -95,6 +96,44 @@ public sealed class SettingsDocument
                     break;
             }
             document.ColorHistory = colors;
+            document.WindowLayouts ??= new List<WindowLayout>();
+            var layouts = new List<WindowLayout>();
+            foreach (var layout in document.WindowLayouts)
+            {
+                if (layout is null)
+                    continue;
+                var name = (layout.Name ?? "").Trim();
+                if (name.Length == 0)
+                    continue;
+                if (layouts.Exists(existing => string.Equals(existing.Name, name, StringComparison.OrdinalIgnoreCase)))
+                    continue;
+                layout.Windows ??= new List<SavedWindow>();
+                var windows = new List<SavedWindow>();
+                foreach (var window in layout.Windows)
+                {
+                    if (window is null)
+                        continue;
+                    var process = window.ProcessName ?? "";
+                    var title = window.Title ?? "";
+                    if (process.Trim().Length == 0 || title.Trim().Length == 0 || window.Width < 1 || window.Height < 1)
+                        continue;
+                    windows.Add(new SavedWindow
+                    {
+                        ProcessName = process,
+                        Title = title,
+                        Left = window.Left,
+                        Top = window.Top,
+                        Width = window.Width,
+                        Height = window.Height
+                    });
+                }
+
+                if (windows.Count == 0)
+                    continue;
+                layouts.Add(new WindowLayout { Name = name, Windows = windows });
+            }
+
+            document.WindowLayouts = layouts;
             document.PinnedClipboardItems ??= new List<ClipboardItem>();
             document.PinnedClipboardItems.RemoveAll(item => item is null);
             foreach (var item in document.PinnedClipboardItems)
