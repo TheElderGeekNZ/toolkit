@@ -402,6 +402,48 @@ public class SettingsDocumentTests
     }
 
     [Fact]
+    public void Window_layouts_round_trip_and_null_loads_empty()
+    {
+        var document = new SettingsDocument
+        {
+            WindowLayouts =
+            [
+                new WindowLayout
+                {
+                    Name = "Desk",
+                    Windows =
+                    [
+                        new SavedWindow
+                        {
+                            ProcessName = "notepad",
+                            Title = "Untitled - Notepad",
+                            Left = 10,
+                            Top = 20,
+                            Width = 300,
+                            Height = 200
+                        }
+                    ]
+                }
+            ]
+        };
+
+        var loaded = SettingsDocument.FromJson(document.ToJson());
+        var missing = SettingsDocument.FromJson("""{"windowLayouts":null}""");
+
+        Assert.True(loaded.Ok);
+        Assert.Single(loaded.Value!.WindowLayouts);
+        Assert.Equal("Desk", loaded.Value.WindowLayouts[0].Name);
+        Assert.Equal("notepad", loaded.Value.WindowLayouts[0].Windows[0].ProcessName);
+        Assert.Equal("Untitled - Notepad", loaded.Value.WindowLayouts[0].Windows[0].Title);
+        Assert.Equal(10, loaded.Value.WindowLayouts[0].Windows[0].Left);
+        Assert.Equal(20, loaded.Value.WindowLayouts[0].Windows[0].Top);
+        Assert.Equal(300, loaded.Value.WindowLayouts[0].Windows[0].Width);
+        Assert.Equal(200, loaded.Value.WindowLayouts[0].Windows[0].Height);
+        Assert.True(missing.Ok);
+        Assert.Empty(missing.Value!.WindowLayouts);
+    }
+
+    [Fact]
     public void Pinned_clipboard_items_round_trip_and_null_loads_empty()
     {
         var document = new SettingsDocument
