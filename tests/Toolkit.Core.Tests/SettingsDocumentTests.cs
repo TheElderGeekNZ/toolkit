@@ -458,6 +458,26 @@ public class SettingsDocumentTests
     }
 
     [Fact]
+    public void Screenshot_style_round_trips_and_invalid_values_load_defaults()
+    {
+        var document = new SettingsDocument { ScreenshotColor = "Blue", ScreenshotThickness = 8 };
+
+        var loaded = SettingsDocument.FromJson(document.ToJson());
+        var missing = SettingsDocument.FromJson("""{"screenshotColor":null,"screenshotThickness":0}""");
+        var invalid = SettingsDocument.FromJson("""{"screenshotColor":"Purple","screenshotThickness":3}""");
+
+        Assert.True(loaded.Ok);
+        Assert.Equal("Blue", loaded.Value!.ScreenshotColor);
+        Assert.Equal(8, loaded.Value.ScreenshotThickness);
+        Assert.True(missing.Ok);
+        Assert.Equal("Red", missing.Value!.ScreenshotColor);
+        Assert.Equal(4, missing.Value.ScreenshotThickness);
+        Assert.True(invalid.Ok);
+        Assert.Equal("Red", invalid.Value!.ScreenshotColor);
+        Assert.Equal(4, invalid.Value.ScreenshotThickness);
+    }
+
+    [Fact]
     public void Pinned_clipboard_items_round_trip_and_null_loads_empty()
     {
         var document = new SettingsDocument

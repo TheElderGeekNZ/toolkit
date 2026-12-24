@@ -44,6 +44,8 @@ public sealed class SettingsDocument
     public string LastStartupFilter { get; set; } = "";
     public string LastConnectionFilter { get; set; } = "";
     public string LastRegistryPath { get; set; } = "";
+    public string ScreenshotColor { get; set; } = "Red";
+    public int ScreenshotThickness { get; set; } = 4;
     public List<string> ColorHistory { get; set; } = new();
     public List<WindowLayout> WindowLayouts { get; set; } = new();
     public List<ClipboardItem> PinnedClipboardItems { get; set; } = new();
@@ -82,6 +84,10 @@ public sealed class SettingsDocument
             document.LastStartupFilter ??= "";
             document.LastConnectionFilter ??= "";
             document.LastRegistryPath ??= "";
+            var color = ScreenshotService.ParseColor(document.ScreenshotColor ?? "");
+            document.ScreenshotColor = color.Ok ? color.Value! : "Red";
+            var thickness = ScreenshotService.ParseThickness(document.ScreenshotThickness);
+            document.ScreenshotThickness = thickness.Ok ? thickness.Value : 4;
             document.ColorHistory ??= new List<string>();
             var colors = new List<string>();
             foreach (var entry in document.ColorHistory)

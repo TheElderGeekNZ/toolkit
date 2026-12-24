@@ -25,6 +25,7 @@ using Toolkit.App.Tools.Connections;
 using Toolkit.App.Tools.ColorPicker;
 using Toolkit.App.Tools.WindowLayout;
 using Toolkit.App.Tools.Registry;
+using Toolkit.App.Tools.Screenshot;
 using Toolkit.App.Tools.Timestamp;
 using Toolkit.Core;
 
@@ -37,6 +38,8 @@ public partial class MainWindow : Window
     private readonly WindowsClipboardSource _clipboardSource;
     private readonly ClipboardWatcher _clipboardWatcher;
     private readonly List<IToolModule> _modules;
+    private readonly PrintScreenHotkey _printScreen = new();
+    private bool _hotkeyFailed;
     private bool _loading = true;
 
     public MainWindow(SettingsStore store)
@@ -70,7 +73,8 @@ public partial class MainWindow : Window
             new ConnectionToolModule(),
             new ColorPickerToolModule(),
             new WindowLayoutToolModule(),
-            new RegistryToolModule()
+            new RegistryToolModule(),
+            new ScreenshotToolModule()
         ];
         InitializeComponent();
         ToolList.ItemsSource = _modules;
@@ -85,6 +89,12 @@ public partial class MainWindow : Window
     {
         var hwnd = new WindowInteropHelper(this).Handle;
         _clipboardWatcher.Start(hwnd);
+        _hotkeyFailed = !_printScreen.Register(hwnd);
+        _printScreen.Pressed += OnPrintScreen;
+        if (_hotkeyFailed &&
+            ToolList.SelectedItem is IToolModule { Id: "screenshot" } &&
+            ToolContent.Content is FrameworkElement { DataContext: ViewModelBase model })
+            model.Status = "The Print Screen hotkey is unavailable.";
     }
 
     private void OnClipboardChanged(bool readOk)
@@ -102,6 +112,10 @@ public partial class MainWindow : Window
         ShowModule(module);
         if (!saved && ToolContent.Content is FrameworkElement { DataContext: ViewModelBase model })
             model.Status = "Settings could not be saved.";
+        if (_hotkeyFailed &&
+            module.Id == "screenshot" &&
+            ToolContent.Content is FrameworkElement { DataContext: ViewModelBase screenshotModel })
+            screenshotModel.Status = "The Print Screen hotkey is unavailable.";
     }
 
     private void ShowModule(IToolModule module)
@@ -119,9 +133,30 @@ public partial class MainWindow : Window
         }
     }
 
+    private void OnPrintScreen()
+    {
+        if (WindowsScreenCapture.IsCapturing)
+            return;
+        var capture = new WindowsScreenCapture().CaptureRegion();
+        if (!capture.Ok)
+        {
+            if (capture.Error != "The capture was canceled." &&
+                ToolContent.Content is FrameworkElement { DataContext: ViewModelBase model })
+                model.Status = capture.Error!;
+            return;
+        }
+
+        var module = _modules.First(item => item.Id == "screenshot");
+        if (!Equals(ToolList.SelectedItem, module))
+            ToolList.SelectedItem = module;
+        if (ToolContent.Content is ScreenshotView view)
+            view.AcceptCapture(capture.Value!);
+    }
+
     protected override void OnClosed(EventArgs e)
     {
         _clipboardWatcher.Stop();
+        _printScreen.Dispose();
         _store.Save();
         base.OnClosed(e);
     }
