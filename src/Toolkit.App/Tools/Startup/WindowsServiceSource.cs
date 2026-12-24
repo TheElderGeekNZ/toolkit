@@ -12,7 +12,7 @@ public sealed class WindowsServiceSource : IServiceSource
     {
         try
         {
-            using var services = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services")
+            using var services = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services")
                 ?? throw new InvalidOperationException("The service list could not be read.");
             var rows = new List<ServiceEntry>();
             foreach (var name in services.GetSubKeyNames())

@@ -24,6 +24,7 @@ using Toolkit.App.Tools.Resources;
 using Toolkit.App.Tools.Connections;
 using Toolkit.App.Tools.ColorPicker;
 using Toolkit.App.Tools.WindowLayout;
+using Toolkit.App.Tools.Registry;
 using Toolkit.App.Tools.Timestamp;
 using Toolkit.Core;
 
@@ -68,7 +69,8 @@ public partial class MainWindow : Window
             new ResourceToolModule(),
             new ConnectionToolModule(),
             new ColorPickerToolModule(),
-            new WindowLayoutToolModule()
+            new WindowLayoutToolModule(),
+            new RegistryToolModule()
         ];
         InitializeComponent();
         ToolList.ItemsSource = _modules;
