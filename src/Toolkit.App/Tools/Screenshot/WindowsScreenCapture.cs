@@ -22,6 +22,9 @@ public sealed class WindowsScreenCapture : IScreenCapture
     private const uint DibRgbColors = 0;
     private const uint BiRgb = 0;
     private const int DwmwaExtendedFrameBounds = 9;
+    private static int _captureDepth;
+
+    internal static bool IsCapturing => _captureDepth > 0;
 
     public CoreResult<CapturedImage> CaptureRegion() =>
         CaptureHidden(() => DragRegion(VirtualDesktop()));
@@ -62,10 +65,14 @@ public sealed class WindowsScreenCapture : IScreenCapture
         var window = Application.Current.MainWindow;
         if (window is null)
             return FailRead();
-        window.Hide();
+        var outermost = _captureDepth == 0;
+        if (outermost)
+            window.Hide();
+        _captureDepth++;
         try
         {
-            Thread.Sleep(50);
+            if (outermost)
+                Thread.Sleep(50);
             return capture();
         }
         catch (Exception)
@@ -74,8 +81,12 @@ public sealed class WindowsScreenCapture : IScreenCapture
         }
         finally
         {
-            window.Show();
-            window.Activate();
+            _captureDepth--;
+            if (_captureDepth == 0)
+            {
+                window.Show();
+                window.Activate();
+            }
         }
     }
 
@@ -263,6 +274,8 @@ public sealed class WindowsScreenCapture : IScreenCapture
             var stride = region.Width * 4;
             var pixels = new byte[stride * region.Height];
             Marshal.Copy(bits, pixels, 0, pixels.Length);
+            for (var i = 3; i < pixels.Length; i += 4)
+                pixels[i] = 255;
             return CoreResult<CapturedImage>.Success(new CapturedImage(region.Width, region.Height, pixels));
         }
         finally

@@ -135,6 +135,8 @@ public partial class MainWindow : Window
 
     private void OnPrintScreen()
     {
+        if (WindowsScreenCapture.IsCapturing)
+            return;
         var capture = new WindowsScreenCapture().CaptureRegion();
         if (!capture.Ok)
         {
