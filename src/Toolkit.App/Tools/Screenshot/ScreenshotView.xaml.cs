@@ -49,6 +49,8 @@ public partial class ScreenshotView : UserControl
             _points.Add(PointOf(e));
         _model.AddStroke(_points.ToArray());
         _points.Clear();
+        if (_model.IsTextEntryPending)
+            TextEntryBox.Focus();
     }
 
     private void OnTextKeyDown(object sender, KeyEventArgs e)
@@ -57,6 +59,14 @@ public partial class ScreenshotView : UserControl
             _model.CommitText();
         if (e.Key == Key.Escape)
             _model.CancelText();
+    }
+
+    private void OnViewPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape || !_model.IsTextEntryPending)
+            return;
+        _model.CancelText();
+        e.Handled = true;
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e) => _model.SaveStyle();

@@ -58,6 +58,7 @@ public sealed class ScreenshotViewModel : ViewModelBase
         }
     }
     public string PendingText { get => _pendingText; set => Set(ref _pendingText, value); }
+    public bool IsTextEntryPending => _textOrigin is not null;
     public ICommand RegionCommand { get; }
     public ICommand WindowCommand { get; }
     public ICommand FullScreenCommand { get; }
