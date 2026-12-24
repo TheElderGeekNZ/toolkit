@@ -14,6 +14,8 @@ public sealed class RegistryNode : INotifyPropertyChanged
         Name = name;
         Path = path;
         Children = [];
+        if (path.Length != 0)
+            Children.Add(new RegistryNode("", ""));
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
