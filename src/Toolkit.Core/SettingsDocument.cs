@@ -43,6 +43,7 @@ public sealed class SettingsDocument
     public string LastProcessFilter { get; set; } = "";
     public string LastStartupFilter { get; set; } = "";
     public string LastConnectionFilter { get; set; } = "";
+    public string LastRegistryPath { get; set; } = "";
     public List<string> ColorHistory { get; set; } = new();
     public List<WindowLayout> WindowLayouts { get; set; } = new();
     public List<ClipboardItem> PinnedClipboardItems { get; set; } = new();
@@ -80,6 +81,7 @@ public sealed class SettingsDocument
             document.LastProcessFilter ??= "";
             document.LastStartupFilter ??= "";
             document.LastConnectionFilter ??= "";
+            document.LastRegistryPath ??= "";
             document.ColorHistory ??= new List<string>();
             var colors = new List<string>();
             foreach (var entry in document.ColorHistory)
