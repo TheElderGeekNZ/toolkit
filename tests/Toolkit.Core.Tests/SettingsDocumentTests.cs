@@ -444,6 +444,20 @@ public class SettingsDocumentTests
     }
 
     [Fact]
+    public void Last_registry_path_round_trips_and_null_loads_empty()
+    {
+        var document = new SettingsDocument { LastRegistryPath = @"HKEY_CURRENT_USER\Environment" };
+
+        var loaded = SettingsDocument.FromJson(document.ToJson());
+        var missing = SettingsDocument.FromJson("""{"lastRegistryPath":null}""");
+
+        Assert.True(loaded.Ok);
+        Assert.Equal(@"HKEY_CURRENT_USER\Environment", loaded.Value!.LastRegistryPath);
+        Assert.True(missing.Ok);
+        Assert.Equal("", missing.Value!.LastRegistryPath);
+    }
+
+    [Fact]
     public void Pinned_clipboard_items_round_trip_and_null_loads_empty()
     {
         var document = new SettingsDocument

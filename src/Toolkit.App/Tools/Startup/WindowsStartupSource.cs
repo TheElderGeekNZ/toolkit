@@ -11,9 +11,9 @@ public sealed class WindowsStartupSource : IStartupSource
         try
         {
             var rows = new List<StartupEntry>();
-            ReadRun(Registry.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Run", "User Run", rows);
-            ReadRun(Registry.LocalMachine, @"Software\Microsoft\Windows\CurrentVersion\Run", "Machine Run", rows);
-            ReadRun(Registry.LocalMachine, @"Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run", "Machine Run", rows);
+            ReadRun(Microsoft.Win32.Registry.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Run", "User Run", rows);
+            ReadRun(Microsoft.Win32.Registry.LocalMachine, @"Software\Microsoft\Windows\CurrentVersion\Run", "Machine Run", rows);
+            ReadRun(Microsoft.Win32.Registry.LocalMachine, @"Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run", "Machine Run", rows);
             ReadFolder(System.Environment.GetFolderPath(System.Environment.SpecialFolder.Startup), "User Startup", rows);
             ReadFolder(System.Environment.GetFolderPath(System.Environment.SpecialFolder.CommonStartup), "Machine Startup", rows);
             return CoreResult<IReadOnlyList<StartupEntry>>.Success(rows);
@@ -28,7 +28,7 @@ public sealed class WindowsStartupSource : IStartupSource
     {
         try
         {
-            var root = entry.Place is "User Run" or "User Startup" ? Registry.CurrentUser : Registry.LocalMachine;
+            var root = entry.Place is "User Run" or "User Startup" ? Microsoft.Win32.Registry.CurrentUser : Microsoft.Win32.Registry.LocalMachine;
             var path = entry.ApprovedPath.Length > 0 ? entry.ApprovedPath : ApprovedPath(entry.Place, "");
             using var key = root.CreateSubKey(path, true) ?? throw new InvalidOperationException("The startup item could not be changed.");
             var bytes = new byte[12];
@@ -64,7 +64,7 @@ public sealed class WindowsStartupSource : IStartupSource
             var name = Path.GetFileName(file);
             if (string.Equals(name, "desktop.ini", StringComparison.OrdinalIgnoreCase))
                 continue;
-            var root = place == "User Startup" ? Registry.CurrentUser : Registry.LocalMachine;
+            var root = place == "User Startup" ? Microsoft.Win32.Registry.CurrentUser : Microsoft.Win32.Registry.LocalMachine;
             var approved = ApprovedPath(place, "");
             rows.Add(new StartupEntry(name, place, file, IsEnabled(root, approved, name), approved));
         }
