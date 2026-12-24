@@ -37,12 +37,14 @@
         <TextBox Margin="0,8,0,0" Text="{Binding PendingText, UpdateSourceTrigger=PropertyChanged}" KeyDown="OnTextKeyDown" />
       </StackPanel>
       <Border BorderBrush="Gray" BorderThickness="1" Background="#222">
-        <Image x:Name="CanvasImage"
-               Source="{Binding Preview}"
-               Stretch="None"
-               MouseLeftButtonDown="OnCanvasDown"
-               MouseMove="OnCanvasMove"
-               MouseLeftButtonUp="OnCanvasUp" />
+        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+          <Image x:Name="CanvasImage"
+                 Source="{Binding Preview}"
+                 Stretch="None"
+                 MouseLeftButtonDown="OnCanvasDown"
+                 MouseMove="OnCanvasMove"
+                 MouseLeftButtonUp="OnCanvasUp" />
+        </ScrollViewer>
       </Border>
     </DockPanel>
   </DockPanel>

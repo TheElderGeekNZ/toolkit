@@ -1,8 +1,11 @@
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Shapes;
+using System.Windows.Threading;
 using Toolkit.Core;
 
 namespace Toolkit.App.Tools.Screenshot;
@@ -18,6 +21,7 @@ public sealed class WindowsScreenCapture : IScreenCapture
     private const int SrcCopy = 0x00CC0020;
     private const uint DibRgbColors = 0;
     private const uint BiRgb = 0;
+    private const int DwmwaExtendedFrameBounds = 9;
 
     public CoreResult<CapturedImage> CaptureRegion() =>
         CaptureHidden(() => DragRegion(VirtualDesktop()));
@@ -36,7 +40,7 @@ public sealed class WindowsScreenCapture : IScreenCapture
                     if (!GetCursorPos(out var point))
                         return FailRead();
                     var hwnd = GetAncestor(WindowFromPoint(point), 2);
-                    if (hwnd == IntPtr.Zero || !GetWindowRect(hwnd, out var rect))
+                    if (hwnd == IntPtr.Zero || !TryGetVisibleRect(hwnd, out var rect))
                         return FailRead();
                     var region = new ScreenshotRect(rect.Left, rect.Top, rect.Right - rect.Left, rect.Bottom - rect.Top);
                     if (region.Width < 1 || region.Height < 1)
@@ -87,32 +91,84 @@ public sealed class WindowsScreenCapture : IScreenCapture
             Topmost = true,
             ShowInTaskbar = false,
             ResizeMode = ResizeMode.NoResize,
-            Left = desktop.X,
-            Top = desktop.Y,
-            Width = desktop.Width,
-            Height = desktop.Height,
-            Cursor = Cursors.Cross
+            WindowStartupLocation = WindowStartupLocation.Manual,
+            Cursor = Cursors.Cross,
+            Focusable = true
         };
-        var start = new System.Windows.Point();
-        var dragging = false;
-        overlay.MouseLeftButtonDown += (_, e) =>
+        var selection = new Rectangle
         {
-            dragging = true;
-            start = e.GetPosition(overlay);
-            overlay.CaptureMouse();
+            Stroke = Brushes.White,
+            StrokeThickness = 1,
+            Fill = new SolidColorBrush(Color.FromArgb(32, 255, 255, 255)),
+            Visibility = Visibility.Collapsed,
+            IsHitTestVisible = false
         };
-        overlay.MouseLeftButtonUp += (_, e) =>
+        var canvas = new Canvas();
+        canvas.Children.Add(selection);
+        overlay.Content = canvas;
+
+        Point start = default;
+        var dragging = false;
+
+        void PlaceOverlay()
+        {
+            var hwnd = new WindowInteropHelper(overlay).Handle;
+            if (hwnd == IntPtr.Zero)
+                return;
+            var dpi = VisualTreeHelper.GetDpi(overlay);
+            overlay.Left = desktop.X / dpi.DpiScaleX;
+            overlay.Top = desktop.Y / dpi.DpiScaleY;
+            overlay.Width = desktop.Width / dpi.DpiScaleX;
+            overlay.Height = desktop.Height / dpi.DpiScaleY;
+            SetWindowPos(hwnd, new IntPtr(-1), desktop.X, desktop.Y, desktop.Width, desktop.Height, 0x0040);
+        }
+
+        void ShowSelection(Point from, Point to)
+        {
+            var hwnd = new WindowInteropHelper(overlay).Handle;
+            if (hwnd == IntPtr.Zero)
+                return;
+            var a = from;
+            var b = to;
+            ScreenToClient(hwnd, ref a);
+            ScreenToClient(hwnd, ref b);
+            var dpi = VisualTreeHelper.GetDpi(overlay);
+            var left = Math.Min(a.X, b.X) / dpi.DpiScaleX;
+            var top = Math.Min(a.Y, b.Y) / dpi.DpiScaleY;
+            Canvas.SetLeft(selection, left);
+            Canvas.SetTop(selection, top);
+            selection.Width = Math.Abs(b.X - a.X) / dpi.DpiScaleX;
+            selection.Height = Math.Abs(b.Y - a.Y) / dpi.DpiScaleY;
+            selection.Visibility = Visibility.Visible;
+        }
+
+        overlay.MouseLeftButtonDown += (_, _) =>
+        {
+            if (!GetCursorPos(out start))
+                return;
+            dragging = true;
+            overlay.CaptureMouse();
+            ShowSelection(start, start);
+        };
+        overlay.MouseMove += (_, _) =>
+        {
+            if (!dragging || !GetCursorPos(out var current))
+                return;
+            ShowSelection(start, current);
+        };
+        overlay.MouseLeftButtonUp += (_, _) =>
         {
             if (!dragging)
                 return;
             dragging = false;
             overlay.ReleaseMouseCapture();
-            var end = e.GetPosition(overlay);
-            selected = new ScreenshotRect(
-                desktop.X + (int)Math.Round(start.X),
-                desktop.Y + (int)Math.Round(start.Y),
-                (int)Math.Round(end.X - start.X),
-                (int)Math.Round(end.Y - start.Y));
+            if (!GetCursorPos(out var end))
+            {
+                overlay.Close();
+                return;
+            }
+
+            selected = new ScreenshotRect(start.X, start.Y, end.X - start.X, end.Y - start.Y);
             overlay.Close();
         };
         overlay.KeyDown += (_, e) =>
@@ -122,19 +178,40 @@ public sealed class WindowsScreenCapture : IScreenCapture
             canceled = true;
             overlay.Close();
         };
-        overlay.SourceInitialized += (_, _) =>
+
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(10) };
+        timer.Tick += (_, _) =>
         {
-            var hwnd = new WindowInteropHelper(overlay).Handle;
-            SetWindowPos(hwnd, new IntPtr(-1), desktop.X, desktop.Y, desktop.Width, desktop.Height, 0x0040);
+            if (!KeyDown(VkEscape))
+                return;
+            canceled = true;
+            overlay.Close();
         };
-        overlay.Loaded += (_, _) => overlay.Activate();
+
+        overlay.SourceInitialized += (_, _) => PlaceOverlay();
+        overlay.Loaded += (_, _) =>
+        {
+            PlaceOverlay();
+            overlay.Activate();
+            timer.Start();
+        };
+        overlay.ContentRendered += (_, _) => PlaceOverlay();
+        overlay.Closed += (_, _) => timer.Stop();
         overlay.ShowDialog();
+        timer.Stop();
         if (canceled || selected is null)
             return CoreResult<CapturedImage>.Fail("The capture was canceled.");
         var clamped = ScreenshotService.ClampRegion(selected, desktop);
         if (clamped.Width < 1 || clamped.Height < 1)
             return CoreResult<CapturedImage>.Fail("The capture was canceled.");
         return CopyScreen(clamped);
+    }
+
+    private static bool TryGetVisibleRect(IntPtr hwnd, out Rect rect)
+    {
+        if (DwmGetWindowAttribute(hwnd, DwmwaExtendedFrameBounds, out rect, Marshal.SizeOf<Rect>()) == 0)
+            return true;
+        return GetWindowRect(hwnd, out rect);
     }
 
     private static CoreResult<CapturedImage> CopyScreen(ScreenshotRect region)
@@ -163,8 +240,16 @@ public sealed class WindowsScreenCapture : IScreenCapture
         };
         var bits = IntPtr.Zero;
         var bitmap = CreateDIBSection(hdcMem, ref info, DibRgbColors, out bits, IntPtr.Zero, 0);
-        if (bitmap == IntPtr.Zero || bits == IntPtr.Zero)
+        if (bitmap == IntPtr.Zero)
         {
+            DeleteDC(hdcMem);
+            ReleaseDC(IntPtr.Zero, hdcScreen);
+            return FailRead();
+        }
+
+        if (bits == IntPtr.Zero)
+        {
+            DeleteObject(bitmap);
             DeleteDC(hdcMem);
             ReleaseDC(IntPtr.Zero, hdcScreen);
             return FailRead();
@@ -259,6 +344,9 @@ public sealed class WindowsScreenCapture : IScreenCapture
     private static extern bool GetCursorPos(out Point point);
 
     [DllImport("user32.dll")]
+    private static extern bool ScreenToClient(IntPtr hwnd, ref Point point);
+
+    [DllImport("user32.dll")]
     private static extern IntPtr WindowFromPoint(Point point);
 
     [DllImport("user32.dll")]
@@ -266,6 +354,9 @@ public sealed class WindowsScreenCapture : IScreenCapture
 
     [DllImport("user32.dll")]
     private static extern bool GetWindowRect(IntPtr hwnd, out Rect rect);
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmGetWindowAttribute(IntPtr hwnd, int dwAttribute, out Rect pvAttribute, int cbAttribute);
 
     [DllImport("user32.dll")]
     private static extern IntPtr GetDC(IntPtr hwnd);

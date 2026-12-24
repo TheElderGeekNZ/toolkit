@@ -14,12 +14,17 @@ public static class ScreenshotRenderer
         {
             if (mark.Kind != "Pixelate" || mark.Points.Count < 2)
                 continue;
+            var region = ScreenshotService.ClampRegion(
+                RegionOf(mark),
+                new ScreenshotRect(0, 0, image.Width, image.Height));
+            if (region.Width < 1 || region.Height < 1)
+                continue;
             ScreenshotService.Pixelate(
                 pixels,
                 image.Width,
                 image.Height,
                 image.Width * 4,
-                RegionOf(mark));
+                region);
         }
 
         var bitmap = BitmapSource.Create(

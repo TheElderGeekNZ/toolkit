@@ -6,6 +6,8 @@ public static class ScreenshotService
 
     public static CoreResult<string> ParseColor(string color)
     {
+        if (string.IsNullOrWhiteSpace(color))
+            return CoreResult<string>.Fail("That markup color is not supported.");
         var trimmed = color.Trim();
         foreach (var name in Colors)
         {

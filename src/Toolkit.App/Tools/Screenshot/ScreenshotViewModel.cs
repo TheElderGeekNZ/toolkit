@@ -227,6 +227,8 @@ public sealed class ScreenshotViewModel : ViewModelBase
 
     private void SetColor(string value)
     {
+        if (value is null)
+            return;
         var parsed = ScreenshotService.ParseColor(value);
         if (!parsed.Ok)
             return;
