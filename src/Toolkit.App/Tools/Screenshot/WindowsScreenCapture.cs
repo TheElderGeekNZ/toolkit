@@ -22,6 +22,7 @@ public sealed class WindowsScreenCapture : IScreenCapture
     private const uint DibRgbColors = 0;
     private const uint BiRgb = 0;
     private const int DwmwaExtendedFrameBounds = 9;
+    private const int DwmwaTransitionsForcedDisabled = 3;
     private static int _captureDepth;
 
     internal static bool IsCapturing => _captureDepth > 0;
@@ -67,12 +68,15 @@ public sealed class WindowsScreenCapture : IScreenCapture
             return FailRead();
         var outermost = _captureDepth == 0;
         if (outermost)
+        {
+            DisableTransitions(window);
             window.Hide();
+        }
         _captureDepth++;
         try
         {
             if (outermost)
-                Thread.Sleep(50);
+                DwmFlush();
             return capture();
         }
         catch (Exception)
@@ -216,6 +220,15 @@ public sealed class WindowsScreenCapture : IScreenCapture
         if (clamped.Width < 1 || clamped.Height < 1)
             return CoreResult<CapturedImage>.Fail("The capture was canceled.");
         return CopyScreen(clamped);
+    }
+
+    private static void DisableTransitions(Window window)
+    {
+        var hwnd = new WindowInteropHelper(window).Handle;
+        if (hwnd == IntPtr.Zero)
+            return;
+        var disabled = 1;
+        DwmSetWindowAttribute(hwnd, DwmwaTransitionsForcedDisabled, ref disabled, sizeof(int));
     }
 
     private static bool TryGetVisibleRect(IntPtr hwnd, out Rect rect)
@@ -370,6 +383,12 @@ public sealed class WindowsScreenCapture : IScreenCapture
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmGetWindowAttribute(IntPtr hwnd, int dwAttribute, out Rect pvAttribute, int cbAttribute);
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int dwAttribute, ref int pvAttribute, int cbAttribute);
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmFlush();
 
     [DllImport("user32.dll")]
     private static extern IntPtr GetDC(IntPtr hwnd);
