@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Toolkit.Core;
 
 public static class ScreenshotService
@@ -99,14 +101,14 @@ public static class ScreenshotService
 
     public static string FileName(DateTime localTime, IReadOnlyCollection<string> existingNames)
     {
-        var stamp = localTime.ToString("yyyyMMdd-HHmmss");
+        var stamp = localTime.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
         var first = "Screenshot-" + stamp + ".png";
         if (!ContainsName(existingNames, first))
             return first;
 
         for (var n = 2; ; n++)
         {
-            var candidate = "Screenshot-" + stamp + "-" + n + ".png";
+            var candidate = "Screenshot-" + stamp + "-" + n.ToString(CultureInfo.InvariantCulture) + ".png";
             if (!ContainsName(existingNames, candidate))
                 return candidate;
         }

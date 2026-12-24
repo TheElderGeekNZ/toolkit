@@ -1,3 +1,4 @@
+using System.Globalization;
 using Toolkit.Core;
 
 namespace Toolkit.Core.Tests;
@@ -81,6 +82,36 @@ public class ScreenshotServiceTests
         Assert.Equal("Screenshot-20261224-150405.png", first);
         Assert.Equal("Screenshot-20261224-150405-2.png", second);
         Assert.Equal("Screenshot-20261224-150405-3.png", third);
+    }
+
+    [Fact]
+    public void File_name_stays_gregorian_yyyyMMdd_HHmmss_under_invariant_culture()
+    {
+        var previousCulture = CultureInfo.CurrentCulture;
+        var previousUiCulture = CultureInfo.CurrentUICulture;
+        try
+        {
+            var time = new DateTime(2026, 12, 24, 15, 4, 5);
+            CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+            CultureInfo.CurrentUICulture = CultureInfo.InvariantCulture;
+            Assert.Equal("Screenshot-20261224-150405.png", ScreenshotService.FileName(time, []));
+            Assert.Equal(
+                "Screenshot-20261224-150405-2.png",
+                ScreenshotService.FileName(time, ["Screenshot-20261224-150405.png"]));
+
+            var thai = CultureInfo.GetCultureInfo("th-TH");
+            CultureInfo.CurrentCulture = thai;
+            CultureInfo.CurrentUICulture = thai;
+            Assert.Equal("Screenshot-20261224-150405.png", ScreenshotService.FileName(time, []));
+            Assert.Equal(
+                "Screenshot-20261224-150405-2.png",
+                ScreenshotService.FileName(time, ["Screenshot-20261224-150405.png"]));
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previousCulture;
+            CultureInfo.CurrentUICulture = previousUiCulture;
+        }
     }
 
     [Fact]

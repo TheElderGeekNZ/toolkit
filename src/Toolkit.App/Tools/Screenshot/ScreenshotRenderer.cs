@@ -10,44 +10,33 @@ public static class ScreenshotRenderer
     public static BitmapSource ToBitmap(CapturedImage image, IReadOnlyList<ScreenshotMark> marks)
     {
         var pixels = (byte[])image.Pixels.Clone();
-        foreach (var mark in marks)
+        var appliedThrough = 0;
+        for (var i = 0; i < marks.Count; i++)
         {
+            var mark = marks[i];
             if (mark.Kind != "Pixelate" || mark.Points.Count < 2)
                 continue;
+
+            if (i > appliedThrough)
+                pixels = BakeMarks(image.Width, image.Height, pixels, marks, appliedThrough, i);
+
             var region = ScreenshotService.ClampRegion(
                 RegionOf(mark),
                 new ScreenshotRect(0, 0, image.Width, image.Height));
-            if (region.Width < 1 || region.Height < 1)
-                continue;
-            ScreenshotService.Pixelate(
-                pixels,
-                image.Width,
-                image.Height,
-                image.Width * 4,
-                region);
+            if (region.Width >= 1 && region.Height >= 1)
+            {
+                ScreenshotService.Pixelate(
+                    pixels,
+                    image.Width,
+                    image.Height,
+                    image.Width * 4,
+                    region);
+            }
+
+            appliedThrough = i + 1;
         }
 
-        var bitmap = BitmapSource.Create(
-            image.Width,
-            image.Height,
-            96,
-            96,
-            PixelFormats.Bgra32,
-            null,
-            pixels,
-            image.Width * 4);
-        var visual = new DrawingVisual();
-        using (var dc = visual.RenderOpen())
-        {
-            dc.DrawImage(bitmap, new Rect(0, 0, image.Width, image.Height));
-            foreach (var mark in marks)
-                Draw(dc, mark);
-        }
-
-        var rendered = new RenderTargetBitmap(image.Width, image.Height, 96, 96, PixelFormats.Pbgra32);
-        rendered.Render(visual);
-        rendered.Freeze();
-        return rendered;
+        return RenderMarks(image.Width, image.Height, pixels, marks, appliedThrough, marks.Count);
     }
 
     public static ScreenshotRect RegionOf(ScreenshotMark mark)
@@ -55,6 +44,53 @@ public static class ScreenshotRenderer
         var a = mark.Points[0];
         var b = mark.Points[1];
         return new ScreenshotRect(a.X, a.Y, b.X - a.X, b.Y - a.Y);
+    }
+
+    private static byte[] BakeMarks(
+        int width,
+        int height,
+        byte[] pixels,
+        IReadOnlyList<ScreenshotMark> marks,
+        int start,
+        int end)
+    {
+        var rendered = RenderMarks(width, height, pixels, marks, start, end);
+        var converted = new FormatConvertedBitmap(rendered, PixelFormats.Bgra32, null, 0);
+        var stride = width * 4;
+        var baked = new byte[stride * height];
+        converted.CopyPixels(baked, stride, 0);
+        return baked;
+    }
+
+    private static BitmapSource RenderMarks(
+        int width,
+        int height,
+        byte[] pixels,
+        IReadOnlyList<ScreenshotMark> marks,
+        int start,
+        int end)
+    {
+        var bitmap = BitmapSource.Create(
+            width,
+            height,
+            96,
+            96,
+            PixelFormats.Bgra32,
+            null,
+            pixels,
+            width * 4);
+        var visual = new DrawingVisual();
+        using (var dc = visual.RenderOpen())
+        {
+            dc.DrawImage(bitmap, new Rect(0, 0, width, height));
+            for (var i = start; i < end; i++)
+                Draw(dc, marks[i]);
+        }
+
+        var rendered = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+        rendered.Render(visual);
+        rendered.Freeze();
+        return rendered;
     }
 
     private static void Draw(DrawingContext dc, ScreenshotMark mark)
